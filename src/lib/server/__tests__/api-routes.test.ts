@@ -29,8 +29,9 @@ import { POST as teamsPost } from "@/app/api/config/teams/route";
 import { POST as recurringPost } from "@/app/api/config/recurring/route";
 import { POST as exportEnvPost } from "@/app/api/auth/google/export-env/route";
 import { POST as tokenPost } from "@/app/api/auth/google/token/route";
+import { POST as pushSubscribePost } from "@/app/api/push/subscribe/route";
 import { isHttpsRequest } from "@/lib/server/origin";
-import { saveOAuthTokens } from "@/lib/server/store";
+import { loadPushSubscriptions, saveOAuthTokens } from "@/lib/server/store";
 
 describe("North Live API routes integration", () => {
   const dataFile = path.join(process.cwd(), ".data", "north-live.json");
@@ -216,6 +217,56 @@ describe("North Live API routes integration", () => {
     expect(exportRes.status).toBe(200);
     const json = (await exportRes.json()) as { envSnippet: string };
     expect(json.envSnippet).toBe("GOOGLE_REFRESH_TOKEN=1//non-expiring-token");
+    await fs.rm(dataFile, { force: true });
+  });
+
+  it("requires authentication on /api/push/subscribe and persists valid subscriptions", async () => {
+    const sampleSub = {
+      endpoint: "https://web.push.apple.com/QTestEndpoint123",
+      keys: {
+        p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+        auth: "tBHItJI5svbpez7KI4CCXg",
+      },
+    };
+
+    const unauthRes = await pushSubscribePost(
+      new Request("http://localhost:3050/api/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify({ subscription: sampleSub }),
+      }),
+    );
+    expect(unauthRes.status).toBe(401);
+
+    await loginPost(
+      new Request("http://localhost:3050/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "northcleaningatl@gmail.com", password: "test-admin-password" }),
+      }),
+    );
+
+    const badRes = await pushSubscribePost(
+      new Request("http://localhost:3050/api/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify({ subscription: { endpoint: "" } }),
+      }),
+    );
+    expect(badRes.status).toBe(400);
+
+    const okRes = await pushSubscribePost(
+      new Request("http://localhost:3050/api/push/subscribe", {
+        method: "POST",
+        headers: { "user-agent": "iPhone Safari PWA" },
+        body: JSON.stringify({ subscription: sampleSub }),
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    expect(await okRes.json()).toEqual({ ok: true });
+
+    const saved = await loadPushSubscriptions();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.endpoint).toBe(sampleSub.endpoint);
+    expect(saved[0]?.userEmail).toBe("northcleaningatl@gmail.com");
+
     await fs.rm(dataFile, { force: true });
   });
 });

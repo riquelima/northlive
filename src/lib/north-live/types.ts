@@ -198,3 +198,22 @@ export interface UserSession {
   role: "admin" | "team";
   exp: number;
 }
+
+export interface WebPushSubscriptionJSON {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+}
+
+export interface PushSubscriptionRecord {
+  endpoint: string;
+  subscription: WebPushSubscriptionJSON;
+  userEmail: string;
+  userRole: "admin" | "team";
+  userAgent?: string;
+  updatedAt: number;
+}
+

@@ -1,16 +1,27 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createClient } from "@supabase/supabase-js";
 import {
   AlertTriangle,
   Bell,
+  BellRing,
   CalendarDays,
   DollarSign,
   RefreshCw,
   Settings,
   Star,
   Users,
+  X,
 } from "lucide-react";
+import {
+  detectPushCapabilities,
+  enablePushNotifications,
+  ensureServiceWorkerRegistration,
+  showForegroundBrowserNotification,
+  syncExistingPushSubscription,
+  type PushClientCapabilities,
+} from "@/lib/client/push-client";
 import {
   ALERT_KIND_META,
   CRITICAL_ALERT_KINDS,
@@ -36,10 +47,19 @@ import { AgendaView } from "./AgendaView";
 import { AlertsAndPaymentsView } from "./AlertsAndPaymentsView";
 import { BrandSparkleIcon, GoogleLogoIcon } from "./BrandLogo";
 import { LoginScreen } from "./LoginScreen";
+import { NotificationPromptBanner } from "./NotificationPromptBanner";
 import { ReviewsView } from "./ReviewsView";
 import { TeamsModal } from "./TeamsModal";
 
 type TabId = "agenda" | "alertas" | "pag" | "rev";
+
+interface LiveToastItem {
+  id: string;
+  title: string;
+  body: string;
+  color: string;
+  targetTab: TabId;
+}
 
 interface LivePayload {
   user: { email: string; role: "admin" | "team" };
@@ -78,38 +98,95 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [teamsOpen, setTeamsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
+  const [liveToasts, setLiveToasts] = useState<LiveToastItem[]>([]);
+  const [pushCaps, setPushCaps] = useState<PushClientCapabilities>({
+    supported: false,
+    isIos: false,
+    isStandalone: false,
+    permission: "unsupported",
+  });
 
   const lastPollRef = useRef<number>(0);
   const bootedForRef = useRef<string | null>(null);
+  const seenAlertIdsRef = useRef<Set<string>>(new Set());
+  const hasSeededAlertsRef = useRef(false);
   const sessionEmail = session?.email ?? null;
   const sessionRole = session?.role ?? null;
 
-  const fetchLive = useCallback(async (poll = true) => {
-    try {
-      const res = await fetch(`/api/live${poll ? "?poll=1" : ""}`, {
-        cache: "no-store",
-      });
-      if (res.status === 401) {
-        bootedForRef.current = null;
-        setSession(null);
-        setData(null);
-        return;
-      }
-      if (!res.ok) return;
-      const json = (await res.json()) as LivePayload;
-      setData(json);
-      setSession((prev) =>
-        prev && prev.email === json.user.email && prev.role === json.user.role
-          ? prev
-          : json.user,
-      );
-      lastPollRef.current = Date.now();
-    } catch {
-      /* retain last state on transient network error */
-    } finally {
-      setLoading(false);
-    }
+  const pushToast = useCallback((toast: LiveToastItem) => {
+    setLiveToasts((prev) => {
+      if (prev.some((t) => t.id === toast.id)) return prev;
+      return [toast, ...prev].slice(0, 3);
+    });
+    setTimeout(() => {
+      setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id));
+    }, 9000);
   }, []);
+
+  const fetchLive = useCallback(
+    async (poll = true) => {
+      try {
+        const res = await fetch(`/api/live${poll ? "?poll=1" : ""}`, {
+          cache: "no-store",
+        });
+        if (res.status === 401) {
+          bootedForRef.current = null;
+          setSession(null);
+          setData(null);
+          return;
+        }
+        if (!res.ok) return;
+        const json = (await res.json()) as LivePayload;
+
+        // Detect newly arrived alerts in real time & raise in-app + OS notifications
+        const incomingAlerts = json.AL || [];
+        if (!hasSeededAlertsRef.current) {
+          for (const a of incomingAlerts) seenAlertIdsRef.current.add(a.id);
+          hasSeededAlertsRef.current = true;
+        } else {
+          const fresh = incomingAlerts
+            .filter((a) => !seenAlertIdsRef.current.has(a.id))
+            .sort((a, b) => b.t - a.t);
+          for (const a of fresh) seenAlertIdsRef.current.add(a.id);
+
+          for (const a of fresh.slice(0, 3)) {
+            const meta = ALERT_KIND_META[a.k];
+            const title = `${meta?.label || "Alerta"}: ${a.cu || (a.b ? `Booking #${a.b}` : "North Cleaning")}`;
+            const body = [a.amt, a.d].filter(Boolean).join(" · ") || "Atualização recebida em tempo real.";
+            const targetTab: TabId =
+              meta?.tab === "p" ? "pag" : meta?.tab === "r" ? "rev" : "alertas";
+            pushToast({
+              id: a.id,
+              title,
+              body,
+              color: meta?.hex || "#0EC0E0",
+              targetTab,
+            });
+            void showForegroundBrowserNotification({
+              title,
+              body,
+              url: `/?tab=${targetTab}`,
+              tag: `nl-fg-${a.id}`,
+            });
+          }
+        }
+
+        setData(json);
+        setSession((prev) =>
+          prev && prev.email === json.user.email && prev.role === json.user.role
+            ? prev
+            : json.user,
+        );
+        lastPollRef.current = Date.now();
+      } catch {
+        /* retain last state on transient network error */
+      } finally {
+        setLoading(false);
+      }
+    },
+    [pushToast],
+  );
 
   const triggerSync = useCallback(
     async (full = false) => {
@@ -136,8 +213,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     [fetchLive],
   );
 
-  // Boot + handle OAuth callback query params (`?gmail=connected` / `?gmail_error=...`)
+  // Boot + handle OAuth callback & notification deep-links (`?tab=...`, `?gmail=connected`)
   useEffect(() => {
+    setPushCaps(detectPushCapabilities());
+    void ensureServiceWorkerRegistration().then(() => syncExistingPushSubscription());
+
     if (!sessionEmail) {
       bootedForRef.current = null;
       return;
@@ -148,8 +228,13 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     const params = new URLSearchParams(window.location.search);
     const gmailParam = params.get("gmail");
     const gmailError = params.get("gmail_error");
+    const tabParam = params.get("tab") as TabId | null;
 
-    if (gmailParam || gmailError) {
+    if (tabParam && ["agenda", "alertas", "pag", "rev"].includes(tabParam)) {
+      setTab(tabParam);
+    }
+
+    if (gmailParam || gmailError || tabParam) {
       window.history.replaceState({}, "", window.location.pathname);
     }
 
@@ -170,13 +255,77 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     });
   }, [sessionEmail, fetchLive, triggerSync]);
 
-  // Live clock tick every 15s (keeps active timers & lateness accurate) + 55s Gmail auto-poll
+  // Real-time stream: SSE (/api/events) + Supabase Realtime + Service Worker message bridge + 15s live poll
   useEffect(() => {
     if (!sessionEmail) return;
+
+    // 1. SSE real-time stream
+    const sse = new EventSource("/api/events");
+    sse.addEventListener("update", () => {
+      void fetchLive(false);
+    });
+
+    // 2. Supabase Realtime WebSocket subscription (works across Vercel serverless instances)
+    const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supaAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const supaClient =
+      supaUrl && supaAnon ? createClient(supaUrl, supaAnon) : null;
+    const supaChannel = supaClient
+      ? supaClient
+          .channel("nl-sync-realtime")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "nl_sync_events" },
+            () => {
+              void fetchLive(false);
+            },
+          )
+          .subscribe()
+      : null;
+
+    // 3. Service Worker push bridge
+    const onSwMessage = (ev: MessageEvent) => {
+      if (ev.data?.type === "NL_PUSH_RECEIVED") {
+        const p = ev.data.payload as { title?: string; body?: string; url?: string; tag?: string };
+        const targetTab: TabId = p?.url?.includes("tab=pag")
+          ? "pag"
+          : p?.url?.includes("tab=rev")
+            ? "rev"
+            : p?.url?.includes("tab=agenda")
+              ? "agenda"
+              : "alertas";
+        if (p?.title) {
+          pushToast({
+            id: p.tag || `sw-${Date.now()}`,
+            title: p.title,
+            body: p.body || "",
+            color: "#0EC0E0",
+            targetTab,
+          });
+        }
+        void fetchLive(false);
+      } else if (ev.data?.type === "NL_NOTIFICATION_CLICK") {
+        const urlStr = String(ev.data.url || "");
+        if (urlStr.includes("tab=pag")) setTab("pag");
+        else if (urlStr.includes("tab=rev")) setTab("rev");
+        else if (urlStr.includes("tab=agenda")) setTab("agenda");
+        else setTab("alertas");
+      }
+    };
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", onSwMessage);
+    }
+
+    // 4. Active 15s foreground Gmail poll + 15s live cleaning timer tick
     const timer = setInterval(() => {
       const now = Date.now();
       setNowMs(now);
-      if (data?.gmailConnected && !syncing && now - lastPollRef.current > 55_000) {
+      if (
+        document.visibilityState === "visible" &&
+        data?.gmailConnected &&
+        !syncing &&
+        now - lastPollRef.current >= 15_000
+      ) {
         void fetchLive(true);
       }
     }, 15_000);
@@ -185,17 +334,26 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       if (document.visibilityState === "visible") {
         const now = Date.now();
         setNowMs(now);
-        if (data?.gmailConnected && now - lastPollRef.current > 30_000) {
+        setPushCaps(detectPushCapabilities());
+        if (data?.gmailConnected && now - lastPollRef.current > 10_000) {
           void fetchLive(true);
         }
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
+      sse.close();
+      if (supaClient && supaChannel) {
+        void supaClient.removeChannel(supaChannel);
+      }
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", onSwMessage);
+      }
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [sessionEmail, sessionRole, data?.gmailConnected, syncing, fetchLive]);
+  }, [sessionEmail, sessionRole, data?.gmailConnected, syncing, fetchLive, pushToast]);
 
   const todayParts = etParts(nowMs);
   const daysStrip = useMemo(() => {
@@ -295,6 +453,26 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     setAdminOpen(false);
     setSession(null);
     setData(null);
+  }
+
+  async function handleEnablePush() {
+    const res = await enablePushNotifications();
+    setPushCaps(detectPushCapabilities());
+    if (res.ok) {
+      setPushBannerDismissed(true);
+      pushToast({
+        id: `push-ok-${Date.now()}`,
+        title: "Notificações em tempo real ativadas",
+        body: "Todo novo alerta ou pagamento aparecerá automaticamente aqui e no seu aparelho.",
+        color: "#1F9D5A",
+        targetTab: "alertas",
+      });
+    }
+    return res;
+  }
+
+  async function handleTestPush() {
+    await fetch("/api/push/test", { method: "POST" });
   }
 
   if (!session) {
@@ -448,6 +626,66 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
         {/* Main Scrollable Body */}
         <main className="flex-1 px-4 pt-4 pb-28 space-y-4">
+          {/* Live Real-Time In-App Notification Toasts */}
+          {liveToasts.length > 0 ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="space-y-2"
+            >
+              {liveToasts.map((toast) => (
+                <div
+                  key={toast.id}
+                  style={{ borderLeftColor: toast.color }}
+                  className="rounded-2xl bg-[#0A2E3C] text-white border border-[#0EC0E0]/40 border-l-[6px] p-3.5 shadow-xl flex items-start justify-between gap-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab(toast.targetTab);
+                      setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id));
+                    }}
+                    className="flex-1 text-left flex items-start gap-2.5 min-w-0"
+                  >
+                    <BellRing
+                      className="w-4 h-4 text-[#0EC0E0] flex-none mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <b className="block text-xs font-bold leading-snug">
+                        {toast.title}
+                      </b>
+                      {toast.body ? (
+                        <span className="block text-[11.5px] text-[#D7E5EA] mt-0.5 line-clamp-2">
+                          {toast.body}
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Dispensar alerta"
+                    onClick={() =>
+                      setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id))
+                    }
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#B3C8D1] hover:bg-white/10 flex-none"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {/* iPhone PWA Install & Notification Permission Banner */}
+          {!pushBannerDismissed ? (
+            <NotificationPromptBanner
+              caps={pushCaps}
+              onEnablePush={handleEnablePush}
+              onDismiss={() => setPushBannerDismissed(true)}
+            />
+          ) : null}
+
           {/* Status / Error Banners */}
           {bannerInfo ? (
             <div className="rounded-2xl bg-[#0A2E3C] text-white px-4 py-3 text-xs font-semibold flex items-center gap-2.5 shadow-sm border border-[#0EC0E0]/40">
@@ -627,6 +865,9 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             oauthRedirectUri={data.oauthRedirectUri}
             storageMode={data.storageMode}
             recurring={data.recurring}
+            pushCaps={pushCaps}
+            onEnablePush={handleEnablePush}
+            onTestPush={handleTestPush}
             onTriggerFullSync={() => triggerSync(true)}
             onSaveRefreshToken={handleSaveRefreshToken}
             onDisconnectGmail={handleDisconnectGmail}

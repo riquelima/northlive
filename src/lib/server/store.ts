@@ -1,7 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_RECURRING_RULES } from "@/lib/north-live/schedule-engine";
-import type { NorthLivePersistedState } from "@/lib/north-live/types";
+import type {
+  NorthLivePersistedState,
+  PushSubscriptionRecord,
+} from "@/lib/north-live/types";
+import { emitRealtimeEvent } from "./realtime";
 
 export interface OAuthTokenRecord {
   email: string | null;
@@ -16,6 +20,7 @@ export interface OAuthTokenRecord {
 interface LocalDiskPayload {
   state: NorthLivePersistedState;
   oauthTokens: OAuthTokenRecord | null;
+  pushSubscriptions?: Record<string, PushSubscriptionRecord>;
 }
 
 const DATA_DIR =
@@ -88,11 +93,13 @@ async function readDisk(): Promise<LocalDiskPayload> {
     return {
       state: { ...createInitialState(), ...(parsed.state || {}) },
       oauthTokens: parsed.oauthTokens || null,
+      pushSubscriptions: parsed.pushSubscriptions || {},
     };
   } catch {
     return {
       state: createInitialState(),
       oauthTokens: null,
+      pushSubscriptions: {},
     };
   }
 }
@@ -187,11 +194,13 @@ export async function saveState(
           updated_at: new Date().toISOString(),
         }),
       });
+      emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
       return finalState;
     }
 
     const disk = await readDisk();
     await writeDisk({ ...disk, state: finalState });
+    emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
     return finalState;
   });
 }
@@ -277,5 +286,72 @@ export async function clearOAuthTokens(): Promise<void> {
       const disk = await readDisk();
       await writeDisk({ ...disk, oauthTokens: null });
     }
+  });
+}
+
+export async function loadPushSubscriptions(): Promise<PushSubscriptionRecord[]> {
+  const supa = getSupabaseConfig();
+  if (supa) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      supa,
+      "nl_push_subscriptions?select=*",
+    );
+    return (rows || []).map((r) => ({
+      endpoint: String(r.endpoint),
+      subscription: r.subscription as PushSubscriptionRecord["subscription"],
+      userEmail: String(r.user_email || ""),
+      userRole: (r.user_role === "admin" ? "admin" : "team") as "admin" | "team",
+      userAgent: r.user_agent ? String(r.user_agent) : undefined,
+      updatedAt: r.updated_at ? Date.parse(String(r.updated_at)) : Date.now(),
+    }));
+  }
+
+  const disk = await readDisk();
+  return Object.values(disk.pushSubscriptions || {});
+}
+
+export async function savePushSubscription(
+  record: PushSubscriptionRecord,
+): Promise<void> {
+  return enqueueLocked(async () => {
+    const supa = getSupabaseConfig();
+    if (supa) {
+      await supabaseFetch(supa, "nl_push_subscriptions", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify({
+          endpoint: record.endpoint,
+          subscription: record.subscription,
+          user_email: record.userEmail,
+          user_role: record.userRole,
+          user_agent: record.userAgent || null,
+          updated_at: new Date(record.updatedAt).toISOString(),
+        }),
+      });
+      return;
+    }
+
+    const disk = await readDisk();
+    const nextSubs = { ...(disk.pushSubscriptions || {}), [record.endpoint]: record };
+    await writeDisk({ ...disk, pushSubscriptions: nextSubs });
+  });
+}
+
+export async function deletePushSubscription(endpoint: string): Promise<void> {
+  return enqueueLocked(async () => {
+    const supa = getSupabaseConfig();
+    if (supa) {
+      await supabaseFetch(
+        supa,
+        `nl_push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
+        { method: "DELETE" },
+      );
+      return;
+    }
+
+    const disk = await readDisk();
+    const nextSubs = { ...(disk.pushSubscriptions || {}) };
+    delete nextSubs[endpoint];
+    await writeDisk({ ...disk, pushSubscriptions: nextSubs });
   });
 }

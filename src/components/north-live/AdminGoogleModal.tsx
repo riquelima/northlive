@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import {
+  BellRing,
   Check,
   CheckCircle2,
   Copy,
@@ -13,6 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import type { PushClientCapabilities } from "@/lib/client/push-client";
 import { formatTime, relativeWhen } from "@/lib/north-live/time";
 import type { RecurringRule } from "@/lib/north-live/types";
 import { GoogleLogoIcon } from "./BrandLogo";
@@ -29,6 +31,9 @@ interface AdminGoogleModalProps {
   oauthRedirectUri: string;
   storageMode: "supabase" | "local";
   recurring: RecurringRule[];
+  pushCaps: PushClientCapabilities;
+  onEnablePush: () => Promise<{ ok: boolean; error?: string }>;
+  onTestPush: () => Promise<void>;
   onTriggerFullSync: () => Promise<void>;
   onSaveRefreshToken: (token: string) => Promise<void>;
   onDisconnectGmail: () => Promise<void>;
@@ -58,6 +63,9 @@ export function AdminGoogleModal({
   oauthRedirectUri,
   storageMode,
   recurring,
+  pushCaps,
+  onEnablePush,
+  onTestPush,
   onTriggerFullSync,
   onSaveRefreshToken,
   onDisconnectGmail,
@@ -430,6 +438,79 @@ export function AdminGoogleModal({
               </div>
             </section>
           ) : null}
+
+          {/* Real-Time Push Notifications Control */}
+          <section className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/40 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BellRing className="w-4 h-4 text-[#0A7A92]" aria-hidden="true" />
+                <h3 className="text-sm font-bold">Notificações em Tempo Real</h3>
+              </div>
+              <span
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  pushCaps.permission === "granted"
+                    ? "bg-[#1F9D5A]/15 text-[#147A43] dark:text-[#5BE397]"
+                    : pushCaps.permission === "denied"
+                      ? "bg-[#D93636]/15 text-[#D93636]"
+                      : "bg-[#0EC0E0]/15 text-[#086A80] dark:text-[#46D3EC]"
+                }`}
+              >
+                {pushCaps.permission === "granted"
+                  ? "Ativadas"
+                  : pushCaps.permission === "denied"
+                    ? "Bloqueadas"
+                    : pushCaps.isIos && !pushCaps.isStandalone
+                      ? "Instale na Tela"
+                      : "Pendente"}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--nl-muted)] leading-relaxed">
+              {pushCaps.isIos && !pushCaps.isStandalone
+                ? "No iPhone, adicione o app à Tela de Início para habilitar notificações push com a tela bloqueada."
+                : "Receba push na hora para cancelamentos, atrasos, pagamentos e novos alertas."}
+            </p>
+            {pushCaps.supported ? (
+              <div className="flex gap-2">
+                {pushCaps.permission !== "granted" ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setFeedback(null);
+                      try {
+                        const r = await onEnablePush();
+                        setFeedback(r.ok ? "Notificações ativadas!" : r.error || "Não foi possível ativar.");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="flex-1 min-h-[42px] rounded-xl bg-[#0A7A92] text-white font-semibold text-xs"
+                  >
+                    Permitir Notificações
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setFeedback(null);
+                      try {
+                        await onTestPush();
+                        setFeedback("Notificação de teste enviada!");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="flex-1 min-h-[42px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] font-semibold text-xs"
+                  >
+                    Testar Notificação Agora
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </section>
 
           {/* iPhone PWA Install Hint */}
           <section className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/40 p-3.5 flex items-start gap-3">

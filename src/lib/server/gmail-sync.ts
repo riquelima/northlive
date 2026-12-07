@@ -4,6 +4,11 @@ import { addDays, etParts, gmailQueryDate, type ETDateParts } from "@/lib/north-
 import type { ParsedMessage } from "@/lib/north-live/types";
 import { extractGmailMessageContent, type GmailApiMessageResource } from "./gmail-mime";
 import {
+  buildPushPayloadsForNewMessages,
+  dispatchPushNotifications,
+} from "./push";
+import { emitRealtimeEvent } from "./realtime";
+import {
   clearOAuthTokens,
   loadOAuthTokens,
   loadState,
@@ -380,6 +385,7 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
 
     try {
       const currentState = await loadState();
+      const hadMessagesBefore = Object.keys(currentState.messages).length > 0;
       const messagesMap: Record<string, ParsedMessage> = { ...currentState.messages };
       const queries = buildSyncQueries(Boolean(options.full), Date.now());
 
@@ -394,12 +400,15 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
       );
 
       let newlyParsed = 0;
+      const newlyIngested: ParsedMessage[] = [];
       // Fetch metadata/bodies for unseen messages, prioritizing non-status and missing booking details
       await runPool(missingIds, 6, async (id) => {
+        const wasKnown = Boolean(messagesMap[id]);
         const raw = await gmailGetMessageFull(auth.accessToken, id);
         const extracted = extractGmailMessageContent(raw);
         const parsed = parseMessage(extracted);
         messagesMap[id] = parsed;
+        if (!wasKnown) newlyIngested.push(parsed);
         newlyParsed++;
       });
 
@@ -433,6 +442,18 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
         lastSyncError: null,
         messages: { ...cur.messages, ...messagesMap },
       }));
+
+      if (newlyIngested.length > 0) {
+        const pushPayloads = buildPushPayloadsForNewMessages(
+          newlyIngested,
+          hadMessagesBefore,
+          now,
+        );
+        if (pushPayloads.length > 0) {
+          emitRealtimeEvent("alert", pushPayloads[0].title);
+          await dispatchPushNotifications(pushPayloads).catch(() => undefined);
+        }
+      }
 
       return { synced: newlyParsed, email: auth.email };
     } catch (err) {

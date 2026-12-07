@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   if (
     autoPoll &&
     hasGmailToken &&
-    (!state.lastSyncAt || Date.now() - state.lastSyncAt > 55_000)
+    (!state.lastSyncAt || Date.now() - state.lastSyncAt > 15_000)
   ) {
     const needsFull =
       !state.lastFullSyncAt || Date.now() - state.lastFullSyncAt > 15 * 60_000;
