@@ -42,6 +42,8 @@ export function createInitialState(): NorthLivePersistedState {
     recurring: [...DEFAULT_RECURRING_RULES],
     paidManual: {},
     hiddenBookings: {},
+    leadStatuses: {},
+    commissionPct: 50,
   };
 }
 

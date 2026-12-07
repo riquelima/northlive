@@ -361,10 +361,14 @@ export function AgendaView({
                         </div>
                         <div className="text-[13px] text-[var(--nl-muted)] flex flex-wrap items-center gap-1.5">
                           <span className="truncate">{whoText}</span>
-                          {o.rec ? (
+                          {o.rec || o.src === "projected" || o.src === "post" ? (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#0EC0E0]/15 text-[#086A80] dark:text-[#46D3EC] text-[11px] font-semibold">
                               <Sparkles className="w-3 h-3" aria-hidden="true" />
-                              recorrente fixa
+                              {o.src === "post"
+                                ? "adiada"
+                                : o.src === "projected"
+                                  ? o.fq || "recorrente"
+                                  : "recorrente fixa"}
                             </span>
                           ) : null}
                         </div>

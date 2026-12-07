@@ -100,12 +100,18 @@ function stripForwardPrefixes(subject: string): string {
 
 export function classifyPaymentSubject(
   subject: string,
-): { k: "rcv" | "dep" | "ref"; src: "Square" | "Venmo"; amt: string; cu: string } | null {
+): { k: "rcv" | "dep" | "ref"; src: "Square" | "Venmo" | "Zelle" | "BILL"; amt: string; cu: string } | null {
   const t = stripForwardPrefixes(subject);
   let m: RegExpExecArray | null;
 
   if ((m = /^\$([\d,]+\.\d\d) payment received from (.+)$/i.exec(t))) {
     return { k: "rcv", src: "Square", amt: `$${m[1]}`, cu: m[2].trim() };
+  }
+  if ((m = /^\$([\d,]+\.\d\d) payment received$/i.exec(t))) {
+    return { k: "rcv", src: "Square", amt: `$${m[1]}`, cu: "" };
+  }
+  if ((m = /^Square has sent you \$([\d,]+\.\d\d)/i.exec(t))) {
+    return { k: "dep", src: "Square", amt: `$${m[1]}`, cu: "Square → banco" };
   }
   if ((m = /^(.+?) paid you \$([\d,]+\.\d\d)/i.exec(t))) {
     return { k: "rcv", src: "Venmo", amt: `$${m[2]}`, cu: m[1].trim() };
@@ -113,8 +119,11 @@ export function classifyPaymentSubject(
   if ((m = /^(.+?) paid \$([\d,]+\.\d\d) to your Venmo/i.exec(t))) {
     return { k: "rcv", src: "Venmo", amt: `$${m[2]}`, cu: m[1].trim() };
   }
-  if ((m = /^Square has sent you \$([\d,]+\.\d\d)/i.exec(t))) {
-    return { k: "dep", src: "Square", amt: `$${m[1]}`, cu: "Square → banco" };
+  if ((m = /^(?:BofA:\s*)?(.+?)\s+sent you\s+\$([\d,]+\.\d\d)/i.exec(t))) {
+    return { k: "rcv", src: "Zelle", amt: `$${m[2]}`, cu: m[1].trim() };
+  }
+  if ((m = /^(.+?)\s+sent you a payment(?:\s+arriving\b.*)?$/i.exec(t))) {
+    return { k: "rcv", src: "BILL", amt: "", cu: m[1].trim() };
   }
   if ((m = /refund for \$([\d,]+\.\d\d)/i.exec(t))) {
     return { k: "ref", src: "Square", amt: `$${m[1]}`, cu: "" };
@@ -268,15 +277,85 @@ export function parseMessage(input: RawEmailInput): ParsedMessage {
   const payClass = classifyPaymentSubject(input.subject);
 
   if (payClass) {
+    const rawPayBody =
+      input.htmlBody && input.htmlBody.trim().length > 0
+        ? htmlToPlainText(input.htmlBody)
+        : input.plainBody || "";
+    const bodyAmt =
+      !payClass.amt && rawPayBody
+        ? (/\$[\d,]+\.\d\d/.exec(rawPayBody)?.[0] ?? "")
+        : "";
     return {
       id: input.id,
       t: timestamp,
       k: payClass.k,
       s: String(input.subject || "").slice(0, 160),
       cu: payClass.cu,
-      amt: payClass.amt,
+      amt: payClass.amt || bodyAmt,
       d: payClass.src,
       full: 1,
+      pv: PARSER_VERSION,
+    };
+  }
+
+  const rawTextPre =
+    input.htmlBody && input.htmlBody.trim().length > 0
+      ? htmlToPlainText(input.htmlBody)
+      : input.plainBody && input.plainBody.trim().length > 0
+        ? input.plainBody
+        : null;
+  const subjClean = stripForwardPrefixes(input.subject);
+
+  const googleReviewMatch = /^(.+?)\s+fez uma avalia[çc][ãa]o\b/i.exec(subjClean);
+  if (googleReviewMatch || /businessprofile-noreply@google\.com/i.test(input.from || "")) {
+    const flat = rawTextPre ? flattenBody(rawTextPre) : "";
+    const starMatch = /(\d(?:\.\d)?)\s*(?:\/\s*5|estrelas?|stars?)/i.exec(flat);
+    const rt = starMatch ? Number(starMatch[1]) : 5;
+    return {
+      id: input.id,
+      t: timestamp,
+      k: rt < 4 ? "low" : "rev",
+      s: String(input.subject || "").slice(0, 160),
+      cu: (googleReviewMatch?.[1] || "Cliente Google").trim(),
+      who: "Google Business Profile",
+      rt,
+      d: flat.replace(/^.*?nova avalia[çc][ãa]o\s*/i, "").slice(0, 260),
+      full: rawTextPre ? 1 : undefined,
+      pv: PARSER_VERSION,
+    };
+  }
+
+  if (
+    /thumbtack\.com|awexpress\.google\.com/i.test(input.from || "") ||
+    /new direct lead|potential customer'?s new request|submitted a lead/i.test(subjClean)
+  ) {
+    const flat = rawTextPre ? flattenBody(rawTextPre) : "";
+    const isGoogleLsa =
+      /awexpress\.google\.com/i.test(input.from || "") ||
+      /potential customer/i.test(subjClean);
+    const thumbName = /New direct lead!?\s*(.+)$/i.exec(subjClean)?.[1]?.trim();
+    const bkName = extractField(flat, "Customer Name") || extractField(flat, "Name");
+    const cuName = thumbName || bkName || (isGoogleLsa ? "Lead Google Local Services" : "Novo Lead");
+    const sourceLabel = isGoogleLsa
+      ? "Google Local Services"
+      : /thumbtack/i.test(input.from || subjClean + flat)
+        ? "Thumbtack"
+        : "Booking Koala";
+    const summaryText = flat
+      .replace(/Local Services By Google/gi, "")
+      .replace(/Your Customer ID:\s*[\d-]+/gi, "")
+      .replace(/profile icon/gi, "")
+      .trim()
+      .slice(0, 240);
+    return {
+      id: input.id,
+      t: timestamp,
+      k: "lead",
+      s: String(input.subject || "").slice(0, 160),
+      cu: cuName,
+      who: sourceLabel,
+      d: summaryText || sourceLabel,
+      full: rawTextPre ? 1 : undefined,
       pv: PARSER_VERSION,
     };
   }

@@ -10,6 +10,7 @@ export interface PushNotificationPayload {
   url: string;
   tag: string;
   badgeCount?: number;
+  adminOnly?: boolean;
 }
 
 let vapidInitialized = false;
@@ -104,6 +105,7 @@ export function buildPushPayloadsForNewMessages(
       body: detail || "Toque para ver detalhes no North Live.",
       url: `/?tab=${targetTab}`,
       tag: `nl-alert-${msg.id}`,
+      adminOnly: meta.tab === "p",
     });
   }
 
@@ -119,10 +121,10 @@ export async function dispatchPushNotifications(
   }
 
   const allSubscriptions = await loadPushSubscriptions();
-  const subscriptions = audienceFilter
+  const baseSubscriptions = audienceFilter
     ? allSubscriptions.filter(audienceFilter)
     : allSubscriptions;
-  if (subscriptions.length === 0) {
+  if (baseSubscriptions.length === 0) {
     return { sent: 0, failed: 0, totalTargets: 0 };
   }
 
@@ -130,9 +132,15 @@ export async function dispatchPushNotifications(
   let failed = 0;
 
   for (const payload of payloads) {
-    const encoded = JSON.stringify(payload);
+    const targetSubs = payload.adminOnly
+      ? baseSubscriptions.filter((sub) => sub.userRole === "admin")
+      : baseSubscriptions;
+    if (targetSubs.length === 0) continue;
+
+    const { adminOnly: _adminOnly, ...wirePayload } = payload;
+    const encoded = JSON.stringify(wirePayload);
     await Promise.allSettled(
-      subscriptions.map(async (sub) => {
+      targetSubs.map(async (sub) => {
         try {
           await sendNotification(sub.subscription, encoded, {
             TTL: 3600,
@@ -153,5 +161,5 @@ export async function dispatchPushNotifications(
     );
   }
 
-  return { sent, failed, totalTargets: subscriptions.length };
+  return { sent, failed, totalTargets: baseSubscriptions.length };
 }

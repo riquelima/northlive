@@ -102,7 +102,8 @@ export interface ScheduledBooking {
   pm?: string;
   cf?: number; // Confirmation timestamp ms
   unas?: number; // 1 if unassigned
-  rec?: number; // 1 if fixed recurring placeholder
+  rec?: number; // 1 if fixed recurring or projected future recurring slot
+  src?: "email" | "recurring" | "projected" | "post";
   gone?: "moved" | "cx" | "post";
   why?: string;
 }
@@ -181,6 +182,8 @@ export interface RecurringRule {
   sv?: string;
 }
 
+export type LeadStatus = "new" | "contacted" | "won" | "lost";
+
 export interface NorthLivePersistedState {
   gmailConnected: boolean;
   gmailEmail: string | null;
@@ -194,6 +197,8 @@ export interface NorthLivePersistedState {
   recurring: RecurringRule[];
   paidManual: Record<string, ManualPaymentEntry>;
   hiddenBookings: Record<string, 1 | -1>;
+  leadStatuses?: Record<string, LeadStatus>;
+  commissionPct?: number;
 }
 
 export interface UserSession {

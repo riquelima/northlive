@@ -105,6 +105,45 @@ export const normalizeName = (s: string | null | undefined): string =>
 
 export const bookingKey = (id: string, day: string): string => `${id}|${day}`;
 
+export function fqToIntervalDays(fq: string | null | undefined): number {
+  const s = String(fq || "").toLowerCase();
+  if (!s || s.includes("one-time") || s.includes("one time")) return 0;
+  if (s.includes("biweekly") || s.includes("bi-weekly") || s.includes("every 2 week")) return 14;
+  if (s.includes("weekly") || s.includes("every week")) return 7;
+  const m = /every\s+(\d+)\s+week|(\d+)\s+weeks?/i.exec(s);
+  if (m) return Number(m[1] || m[2]) * 7;
+  return 0;
+}
+
+function dayToUtcMs(day: string): number {
+  const p = parseDayKey(day);
+  return Date.UTC(p.y, p.m - 1, p.d);
+}
+
+function samePersonOrLoc(
+  a: { cu?: string; ph?: string; ad?: string },
+  b: { cu?: string; ph?: string; ad?: string },
+): boolean {
+  const ca = normalizeName(a.cu);
+  const cb = normalizeName(b.cu);
+  if (ca && cb && ca === cb) return true;
+  const pa = String(a.ph || "").replace(/\D/g, "");
+  const pb = String(b.ph || "").replace(/\D/g, "");
+  if (pa.length >= 7 && pa === pb) return true;
+  const aa = String(a.ad || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, "")
+    .trim()
+    .slice(0, 16);
+  const ab = String(b.ad || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, "")
+    .trim()
+    .slice(0, 16);
+  if (aa.length >= 8 && aa === ab) return true;
+  return false;
+}
+
 export interface BuiltSchedule {
   O: Record<string, ScheduledBooking>;
   EV: StatusEvent[];
@@ -294,9 +333,140 @@ export function buildSchedule(
         ad: rule.ad,
         sv: rule.sv,
         rec: 1,
+        src: "recurring",
         pr: rule.pr ? [rule.pr] : [],
       };
     }
+  }
+
+  // Project next single cycle for active recurring clients (`Weekly`, `Biweekly`, `Every 3/4 Weeks`)
+  // and materialize explicitly postponed future appointments (`post` -> `next`).
+  const allRealForProj = Object.values(O).filter(
+    (o) => !o.src || o.src === "email",
+  );
+  const postMessages = messages.filter((m) => m.k === "post" && m.cu && m.next);
+  const todayDn = dayNumber(today.key);
+  const todayUtcMs = dayToUtcMs(today.key);
+
+  for (let offset = 0; offset < 9; offset++) {
+    const dayObj = addDays(today, offset);
+    const dayKey = dayObj.key;
+    const targetUtcMs = dayToUtcMs(dayKey);
+
+    for (const b of allRealForProj) {
+      if (b.gone) continue;
+      const interval = fqToIntervalDays(b.fq);
+      if (!interval) continue;
+
+      const bUtcMs = dayToUtcMs(b.day);
+      const diffDays = Math.round((targetUtcMs - bUtcMs) / 86_400_000);
+      if (diffDays !== interval) continue;
+
+      if (Object.values(O).some((x) => x.day === dayKey && samePersonOrLoc(x, b))) {
+        continue;
+      }
+
+      const wd = weekdayIndex(parseDayKey(b.day));
+      const hasNewerSameWeekday = allRealForProj.some((x) => {
+        if (!samePersonOrLoc(x, b)) return false;
+        const xUtcMs = dayToUtcMs(x.day);
+        return (
+          xUtcMs > bUtcMs &&
+          xUtcMs <= targetUtcMs &&
+          weekdayIndex(parseDayKey(x.day)) === wd
+        );
+      });
+      if (hasNewerSameWeekday) continue;
+
+      const postBlocked = postMessages.some(
+        (m) =>
+          normalizeName(m.cu) === normalizeName(b.cu) &&
+          m.t >= (b.cf || 0) &&
+          dayToUtcMs(etParts(m.t).key) <= targetUtcMs &&
+          dayToUtcMs(m.next!) > targetUtcMs &&
+          weekdayIndex(parseDayKey(m.next!)) === wd,
+      );
+      if (postBlocked) continue;
+
+      const cuSlug = normalizeName(b.cu).replace(/\s/g, "_") || "cliente";
+      const projKey = `proj|${cuSlug}|${dayKey}|${b.st ?? "tbd"}`;
+      O[projKey] = {
+        k: projKey,
+        id: "",
+        day: dayKey,
+        st: b.st,
+        en: b.en,
+        cu: b.cu,
+        ph: b.ph,
+        ad: b.ad,
+        sv: b.sv,
+        fq: b.fq,
+        pr: b.pr ? [...b.pr] : [],
+        to: b.to,
+        pm: b.pm,
+        rec: offset >= 1 ? 1 : undefined,
+        src: "projected",
+      };
+    }
+  }
+
+  for (const m of postMessages) {
+    const nextDay = m.next!;
+    const nextDn = dayNumber(nextDay);
+    if (nextDn < todayDn || nextDn > dayNumber(addDays(today, 14).key)) continue;
+
+    const cuNorm = normalizeName(m.cu);
+    if (!cuNorm) continue;
+    const nextWd = weekdayIndex(parseDayKey(nextDay));
+    const nextUtcMs = dayToUtcMs(nextDay);
+    if (nextUtcMs < todayUtcMs) continue;
+
+    if (
+      Object.values(O).some(
+        (x) => x.day === nextDay && normalizeName(x.cu) === cuNorm,
+      )
+    ) {
+      continue;
+    }
+
+    const superseded = postMessages.some(
+      (l) =>
+        l.t > m.t &&
+        normalizeName(l.cu) === cuNorm &&
+        l.next &&
+        weekdayIndex(parseDayKey(l.next)) === nextWd,
+    );
+    if (superseded) continue;
+
+    const priorForCustomer = allRealForProj
+      .filter(
+        (x) =>
+          normalizeName(x.cu) === cuNorm && dayToUtcMs(x.day) <= nextUtcMs,
+      )
+      .sort((a, b) => dayToUtcMs(b.day) - dayToUtcMs(a.day));
+    const sample =
+      priorForCustomer.find(
+        (x) => weekdayIndex(parseDayKey(x.day)) === nextWd,
+      ) || priorForCustomer[0];
+
+    const postKey = `post|${cuNorm.replace(/\s/g, "_")}|${nextDay}`;
+    O[postKey] = {
+      k: postKey,
+      id: "",
+      day: nextDay,
+      st: sample?.st ?? null,
+      en: sample?.en ?? null,
+      cu: sample?.cu || m.cu!,
+      ph: sample?.ph,
+      ad: sample?.ad,
+      sv: sample?.sv,
+      fq: sample?.fq,
+      pr: sample?.pr ? [...sample.pr] : [],
+      to: sample?.to,
+      pm: sample?.pm,
+      rec: nextDn > todayDn ? 1 : undefined,
+      src: "post",
+    };
   }
 
   return { O, EV, AL };
@@ -420,7 +590,17 @@ export function matchPayment(
     return dn >= windowStart && dn <= windowEnd;
   });
 
-  const exact = candidates.filter((p) => normalizeName(p.cu) === targetName);
+  const exact = candidates.filter((p) => {
+    const pn = normalizeName(p.cu);
+    if (pn === targetName) return true;
+    const pCompact = pn.replace(/\s/g, "");
+    const tCompact = targetName.replace(/\s/g, "");
+    return (
+      pCompact.length >= 6 &&
+      tCompact.length >= 6 &&
+      (pCompact.includes(tCompact.slice(0, 8)) || tCompact.includes(pCompact.slice(0, 8)))
+    );
+  });
   if (exact.length > 0) {
     return { ok: 1, p: exact.map((e) => ({ amt: e.amt, d: e.d, cu: e.cu, t: e.t })) };
   }
@@ -464,7 +644,7 @@ export function computeDailyPaymentTotals(
     total: sumAuto() + sumManual(),
     square: sumAuto("Square") + sumManual("Square"),
     venmo: sumAuto("Venmo") + sumManual("Venmo"),
-    zelle: sumManual("Zelle"),
+    zelle: sumAuto("Zelle") + sumManual("Zelle"),
     count: autoToday.length + manualToday.length,
   };
 }

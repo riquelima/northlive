@@ -30,7 +30,10 @@ const BASE_QUERY =
   '(from:contact@northcleaningatl.com OR from:bookingkoala.com) "Hi North Cleaning ATL"';
 
 const PAYMENT_QUERY =
-  '(from:aninha_448@hotmail.com OR from:venmo@venmo.com OR from:squareup.com OR from:square.com) subject:("payment received from" OR "paid you" OR "to your Venmo account" OR "Square has sent you" OR "refund for")';
+  '(from:aninha_448@hotmail.com OR from:venmo@venmo.com OR from:squareup.com OR from:square.com OR from:inform.bill.com) subject:("payment received from" OR "paid you" OR "to your Venmo account" OR "Square has sent you" OR "refund for" OR "sent you a payment" OR "sent you $")';
+
+const LEADS_AND_REVIEWS_QUERY =
+  '(from:thumbtack.com OR from:awexpress.google.com OR from:businessprofile-noreply@google.com OR subject:("New direct lead" OR "Potential Customer\'s new request" OR "fez uma avaliação"))';
 
 export function getGoogleOAuthConfig(origin?: string): {
   clientId: string;
@@ -343,20 +346,28 @@ function buildSyncQueries(full: boolean, nowMs: number): Array<{ q: string; maxP
   const today = etParts(nowMs);
   if (!full) {
     const afterRecent = gmailQueryDate(addDays(today, -2));
+    const afterWeek = gmailQueryDate(addDays(today, -7));
     return [
       { q: `${BASE_QUERY} after:${afterRecent}`, maxPages: 2 },
       { q: `${PAYMENT_QUERY} after:${afterRecent}`, maxPages: 1 },
+      { q: `${LEADS_AND_REVIEWS_QUERY} after:${afterWeek}`, maxPages: 1 },
     ];
   }
 
   const afterWeek = gmailQueryDate(addDays(today, -7));
-  const after60 = gmailQueryDate(addDays(today, -60));
+  const after35 = gmailQueryDate(addDays(today, -35));
+  const after45 = gmailQueryDate(addDays(today, -45));
   return [
     { q: `${BASE_QUERY} after:${afterWeek}`, maxPages: 2 },
-    { q: `${PAYMENT_QUERY} after:${afterWeek}`, maxPages: 1 },
+    { q: `${PAYMENT_QUERY} after:${after35}`, maxPages: 1 },
+    { q: `${LEADS_AND_REVIEWS_QUERY} after:${after35}`, maxPages: 2 },
     {
-      q: `${BASE_QUERY} subject:("new booking" OR modified OR unassigned OR canceled OR cancelled OR postponed) after:${after60} before:${afterWeek}`,
-      maxPages: 1,
+      q: `${BASE_QUERY} subject:("new booking" OR "coming up soon" OR postponed OR canceled OR cancelled) after:${after45} before:${afterWeek}`,
+      maxPages: 2,
+    },
+    {
+      q: `${BASE_QUERY} subject:(modified OR unassigned OR "Cash/check") after:${after35} before:${afterWeek}`,
+      maxPages: 2,
     },
   ];
 }
@@ -436,19 +447,33 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
     try {
       const queries = buildSyncQueries(Boolean(options.full), Date.now());
 
-      const uniqueIds = new Set<string>();
+      const queryIdGroups: string[][] = [];
       for (const { q, maxPages } of queries) {
-        const ids = await gmailListMessageIds(auth.accessToken, q, maxPages);
-        for (const id of ids) uniqueIds.add(id);
+        queryIdGroups.push(await gmailListMessageIds(auth.accessToken, q, maxPages));
         if (queries.length > 1) await sleep(150);
       }
 
-      const missingIds = [...uniqueIds].filter((id) => {
-        const existing = messagesMap[id];
-        if (!existing) return true;
-        if (existing.k === "notice") return false;
-        return !existing.full || (existing.pv ?? 1) < PARSER_VERSION;
-      });
+      // Round-robin across query groups so every category (bookings, payments,
+      // leads/reviews) gets a share of the per-sync fetch budget. Without this,
+      // the first query always fills the budget and the rest starve forever.
+      const seenIds = new Set<string>();
+      const missingIds: string[] = [];
+      let advanced = true;
+      while (advanced) {
+        advanced = false;
+        for (const group of queryIdGroups) {
+          const id = group.shift();
+          if (!id) continue;
+          advanced = true;
+          if (seenIds.has(id)) continue;
+          seenIds.add(id);
+          const existing = messagesMap[id];
+          if (existing && (existing.k === "notice" || (existing.full && (existing.pv ?? 1) >= PARSER_VERSION))) {
+            continue;
+          }
+          missingIds.push(id);
+        }
+      }
 
       const batchIds = missingIds.slice(0, MAX_FETCH_PER_SYNC);
       const hasRemaining = missingIds.length > batchIds.length;

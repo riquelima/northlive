@@ -4,13 +4,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createClient } from "@supabase/supabase-js";
 import {
   AlertTriangle,
+  Award,
   Bell,
   BellRing,
   CalendarDays,
+  CalendarRange,
   DollarSign,
   RefreshCw,
   Settings,
-  Star,
   Users,
   X,
 } from "lucide-react";
@@ -39,7 +40,9 @@ import {
 } from "@/lib/north-live/time";
 import type {
   AlertItem,
+  LeadStatus,
   ManualPaymentEntry,
+  ParsedMessage,
   RecurringRule,
   ScheduledBooking,
   StatusEvent,
@@ -49,13 +52,15 @@ import { AdminGoogleModal } from "./AdminGoogleModal";
 import { AgendaView } from "./AgendaView";
 import { AlertsAndPaymentsView } from "./AlertsAndPaymentsView";
 import { BrandSparkleIcon, GoogleLogoIcon } from "./BrandLogo";
+import { FinancialHubView } from "./FinancialHubView";
 import { LoginScreen } from "./LoginScreen";
 import { NotificationPromptBanner } from "./NotificationPromptBanner";
-import { ReviewsView } from "./ReviewsView";
+import { QualityHubView } from "./QualityHubView";
 import { SplashLaunchScreen } from "./SplashLaunchScreen";
 import { TeamsModal } from "./TeamsModal";
+import { WeekOverviewView } from "./WeekOverviewView";
 
-type TabId = "agenda" | "alertas" | "pag" | "rev";
+type TabId = "agenda" | "semana" | "alertas" | "pag" | "rev";
 
 interface LiveToastItem {
   id: string;
@@ -79,6 +84,9 @@ interface LivePayload {
   O: Record<string, ScheduledBooking>;
   EV: StatusEvent[];
   AL: AlertItem[];
+  leads?: ParsedMessage[];
+  leadStatuses?: Record<string, LeadStatus>;
+  commissionPct?: number;
   teams: Record<string, string>;
   recurring: RecurringRule[];
   paidManual: Record<string, ManualPaymentEntry>;
@@ -272,8 +280,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     if (
       tabParam &&
       (sessionRole === "team"
-        ? ["agenda", "alertas"].includes(tabParam)
-        : ["agenda", "alertas", "pag", "rev"].includes(tabParam))
+        ? ["agenda", "semana", "alertas"].includes(tabParam)
+        : ["agenda", "semana", "alertas", "pag", "rev"].includes(tabParam))
     ) {
       setTab(tabParam);
     }
@@ -535,6 +543,30 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     await fetchLive(false);
   }
 
+  async function handleUpdateLeadStatus(leadId: string, leadStatus: LeadStatus) {
+    const res = await fetch("/api/ops/crm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ leadId, leadStatus }),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as { leadStatuses: Record<string, LeadStatus> };
+      setData((prev) => (prev ? { ...prev, leadStatuses: json.leadStatuses } : prev));
+    }
+  }
+
+  async function handleUpdateCommission(commissionPct: number) {
+    const res = await fetch("/api/ops/crm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commissionPct }),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as { commissionPct: number };
+      setData((prev) => (prev ? { ...prev, commissionPct: json.commissionPct } : prev));
+    }
+  }
+
   async function handleDisconnectGmail() {
     await fetch("/api/auth/google/disconnect", { method: "POST" });
     await fetchLive(false);
@@ -764,14 +796,13 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     </span>
                     <b className="block text-[19px] font-extrabold leading-tight tabular-nums mt-0.5">
                       {count}
-                      {idx >= 2 ? "+" : ""}
                     </b>
                     <span
                       className={`block text-[10.5px] ${
                         active ? "text-[#52666e]" : "text-[#B3C8D1]"
                       }`}
                     >
-                      {idx >= 2 ? "por e-mail" : "limpezas"}
+                      limpezas
                     </span>
                   </button>
                 );
@@ -924,6 +955,22 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                 />
               ) : null}
 
+              {tab === "semana" ? (
+                <WeekOverviewView
+                  role={session.role}
+                  bookingsByKey={data.O}
+                  events={data.EV}
+                  teams={data.teams}
+                  hiddenBookings={data.hiddenBookings}
+                  nowMs={nowMs}
+                  onSelectDay={(dayKey) => {
+                    setSelectedDay(dayKey);
+                    setTab("agenda");
+                    mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
+              ) : null}
+
               {tab === "alertas" ? (
                 <AlertsAndPaymentsView
                   mode="alertas"
@@ -938,20 +985,33 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
               ) : null}
 
               {isAdmin && tab === "pag" ? (
-                <AlertsAndPaymentsView
-                  mode="pag"
+                <FinancialHubView
                   alerts={data.AL}
                   bookingsByKey={data.O}
+                  events={data.EV}
+                  teams={data.teams}
                   hiddenBookings={data.hiddenBookings}
                   dismissedAlerts={dismissedAlerts}
                   onDismissAlert={handleDismissAlert}
                   paidManual={data.paidManual}
+                  commissionPct={data.commissionPct ?? 50}
                   nowMs={nowMs}
+                  onSaveManualPay={handleSaveManualPay}
+                  onUpdateCommission={handleUpdateCommission}
                 />
               ) : null}
 
               {isAdmin && tab === "rev" ? (
-                <ReviewsView alerts={data.AL} nowMs={nowMs} />
+                <QualityHubView
+                  alerts={data.AL}
+                  events={data.EV}
+                  bookingsByKey={data.O}
+                  teams={data.teams}
+                  leads={data.leads || []}
+                  leadStatuses={data.leadStatuses || {}}
+                  onUpdateLeadStatus={handleUpdateLeadStatus}
+                  nowMs={nowMs}
+                />
               ) : null}
             </div>
           ) : null}
@@ -962,16 +1022,18 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
           aria-label="Seções"
           className="flex-none z-40 w-full bg-[var(--nl-surface)]/95 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
         >
-          <div className={`grid ${isAdmin ? "grid-cols-4" : "grid-cols-2"}`}>
+          <div className={`grid ${isAdmin ? "grid-cols-5" : "grid-cols-3"}`}>
             {(isAdmin
               ? ([
                   { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
+                  { id: "semana", label: "Semana", Icon: CalendarRange, badge: 0 },
                   { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
-                  { id: "pag", label: "Pagamentos", Icon: DollarSign, badge: payBadgeCount },
-                  { id: "rev", label: "Reviews", Icon: Star, badge: 0 },
+                  { id: "pag", label: "Financeiro", Icon: DollarSign, badge: payBadgeCount },
+                  { id: "rev", label: "Qualidade", Icon: Award, badge: 0 },
                 ] as const)
               : ([
                   { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
+                  { id: "semana", label: "Semana", Icon: CalendarRange, badge: 0 },
                   { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
                 ] as const)
             ).map(({ id, label, Icon, badge }) => {
