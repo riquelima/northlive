@@ -38,6 +38,7 @@ import type {
 } from "@/lib/north-live/types";
 
 interface AgendaViewProps {
+  role?: "admin" | "team";
   selectedDay: string;
   bookingsByKey: Record<string, ScheduledBooking>;
   events: StatusEvent[];
@@ -61,6 +62,7 @@ const PAYMENT_METHODS: PaymentMethodOption[] = [
 ];
 
 export function AgendaView({
+  role = "admin",
   selectedDay,
   bookingsByKey,
   events,
@@ -73,7 +75,9 @@ export function AgendaView({
   onSaveManualPay,
   onToggleHide,
 }: AgendaViewProps) {
+  const isAdmin = role === "admin";
   const [filterStatus, setFilterStatus] = useState<"all" | CleaningStatus>("all");
+  const [selectedTeam, setSelectedTeam] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [payDrafts, setPayDrafts] = useState<
@@ -124,15 +128,33 @@ export function AgendaView({
     return { visibleRows: vis, goneRows: gone, statusCounts: counts };
   }, [bookingsByKey, events, hiddenBookings, nowMs, selectedDay, today]);
 
+  const teamFilterOptions = useMemo(() => {
+    const labels = new Set<string>();
+    for (const { o, s } of visibleRows) {
+      const names = s.ps.length > 0 ? s.ps.map((p) => p.w) : o.pr || [];
+      for (const n of names) {
+        const label = teams[n]?.trim() || n.trim();
+        if (label) labels.add(label);
+      }
+    }
+    return [...labels].sort((a, b) => a.localeCompare(b));
+  }, [teams, visibleRows]);
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return visibleRows.filter(({ o, s }) => {
       if (filterStatus !== "all" && s.st !== filterStatus) return false;
+      if (selectedTeam !== "all") {
+        const names = s.ps.length > 0 ? s.ps.map((p) => p.w) : o.pr || [];
+        const matchesTeam = names.some((n) => (teams[n]?.trim() || n.trim()) === selectedTeam);
+        if (!matchesTeam) return false;
+      }
       if (!q) return true;
       const haystack = [
         o.cu,
         ...(o.pr || []),
         ...s.ps.map((p) => p.w),
+        ...s.ps.map((p) => teams[p.w] || ""),
         o.id,
         o.ad || "",
       ]
@@ -140,7 +162,7 @@ export function AgendaView({
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [visibleRows, filterStatus, searchQuery]);
+  }, [visibleRows, filterStatus, selectedTeam, searchQuery, teams]);
 
   const tiles: Array<{
     key: "all" | CleaningStatus;
@@ -218,10 +240,49 @@ export function AgendaView({
           />
         </div>
 
+        {teamFilterOptions.length > 1 ? (
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button
+              type="button"
+              aria-pressed={selectedTeam === "all"}
+              onClick={() => setSelectedTeam("all")}
+              className={`flex-none min-h-[34px] px-3 rounded-full text-xs font-semibold border nl-tap whitespace-nowrap ${
+                selectedTeam === "all"
+                  ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
+                  : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
+              }`}
+            >
+              Todas equipes
+            </button>
+            {teamFilterOptions.map((teamLabel) => {
+              const active = selectedTeam === teamLabel;
+              return (
+                <button
+                  key={teamLabel}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedTeam(active ? "all" : teamLabel)}
+                  className={`flex-none min-h-[34px] px-3 rounded-full text-xs font-semibold border nl-tap whitespace-nowrap ${
+                    active
+                      ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
+                      : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
+                  }`}
+                >
+                  {teamLabel}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
         <p className="text-xs text-[var(--nl-muted)] leading-relaxed">
-          {isToday
-            ? "Toque numa limpeza para ver endereço, telefone, lançar Zelle ou editar."
-            : "Dias à frente mostram o que o Booking Koala avisou por e-mail e recorrentes fixas (ex.: Naturalbody SPA). O total completo entra na véspera."}
+          {isAdmin
+            ? isToday
+              ? "Toque numa limpeza para ver endereço, telefone, lançar Zelle ou editar."
+              : "Dias à frente mostram o que o Booking Koala avisou por e-mail e recorrentes fixas (ex.: Naturalbody SPA). O total completo entra na véspera."
+            : isToday
+              ? "Toque numa limpeza para ver endereço, telefone da cliente e registrar pagamento."
+              : "Veja os agendamentos da equipe previstos para os próximos dias."}
         </p>
       </div>
 
@@ -232,7 +293,9 @@ export function AgendaView({
           <p className="text-sm font-medium text-[var(--nl-muted)]">
             {gmailConnected
               ? "Nenhuma limpeza confirmada para este dia."
-              : "Conecte o Gmail no topo para carregar as limpezas ao vivo."}
+              : isAdmin
+                ? "Conecte o Gmail no topo para carregar as limpezas ao vivo."
+                : "Nenhuma limpeza carregada no momento. Aguarde a sincronização do administrador."}
           </p>
         </div>
       ) : !filteredRows.length ? (
@@ -552,42 +615,49 @@ export function AgendaView({
                           ) : null}
                         </div>
 
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {o.id ? (
-                            <a
-                              href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(o.id)}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-semibold text-[#0A7A92] dark:text-[#46D3EC]"
-                            >
-                              <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                              Abrir no Booking Koala
-                            </a>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--nl-muted)] py-2">
-                              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                              Recorrente fixa: entra completa quando chegar o lembrete da véspera.
-                            </span>
-                          )}
+                        {isAdmin ? (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {o.id ? (
+                              <a
+                                href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(o.id)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-semibold text-[#0A7A92] dark:text-[#46D3EC]"
+                              >
+                                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                                Abrir no Booking Koala
+                              </a>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--nl-muted)] py-2">
+                                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                                Recorrente fixa: entra completa quando chegar o lembrete da véspera.
+                              </span>
+                            )}
 
-                          <button
-                            type="button"
-                            disabled={busyKey === o.k}
-                            onClick={async () => {
-                              setBusyKey(o.k);
-                              try {
-                                await onToggleHide(o.k, true);
-                                setExpandedKey(null);
-                              } finally {
-                                setBusyKey(null);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium text-[#D93636] nl-tap"
-                          >
-                            <EyeOff className="w-4 h-4" aria-hidden="true" />
-                            Tirar da agenda
-                          </button>
-                        </div>
+                            <button
+                              type="button"
+                              disabled={busyKey === o.k}
+                              onClick={async () => {
+                                setBusyKey(o.k);
+                                try {
+                                  await onToggleHide(o.k, true);
+                                  setExpandedKey(null);
+                                } finally {
+                                  setBusyKey(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium text-[#D93636] nl-tap"
+                            >
+                              <EyeOff className="w-4 h-4" aria-hidden="true" />
+                              Tirar da agenda
+                            </button>
+                          </div>
+                        ) : !o.id ? (
+                          <p className="inline-flex items-center gap-1.5 text-xs text-[var(--nl-muted)] pt-1">
+                            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                            Recorrente fixa da semana.
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   </div>
@@ -623,7 +693,7 @@ export function AgendaView({
                     </span>{" "}
                     — {getGoneReason(o, hiddenBookings)}
                   </div>
-                  {canRestore ? (
+                  {isAdmin && canRestore ? (
                     <button
                       type="button"
                       disabled={busyKey === o.k}

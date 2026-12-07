@@ -186,7 +186,15 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             const title = `${meta?.label || "Alerta"}: ${a.cu || (a.b ? `Booking #${a.b}` : "North Cleaning")}`;
             const body = [a.amt, a.d].filter(Boolean).join(" · ") || "Atualização recebida em tempo real.";
             const targetTab: TabId =
-              meta?.tab === "p" ? "pag" : meta?.tab === "r" ? "rev" : "alertas";
+              json.user.role === "team"
+                ? meta?.tab === "p"
+                  ? "agenda"
+                  : "alertas"
+                : meta?.tab === "p"
+                  ? "pag"
+                  : meta?.tab === "r"
+                    ? "rev"
+                    : "alertas";
             pushToast({
               id: a.id,
               title,
@@ -261,7 +269,12 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     const gmailError = params.get("gmail_error");
     const tabParam = params.get("tab") as TabId | null;
 
-    if (tabParam && ["agenda", "alertas", "pag", "rev"].includes(tabParam)) {
+    if (
+      tabParam &&
+      (sessionRole === "team"
+        ? ["agenda", "alertas"].includes(tabParam)
+        : ["agenda", "alertas", "pag", "rev"].includes(tabParam))
+    ) {
       setTab(tabParam);
     }
 
@@ -284,7 +297,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         setBannerInfo(null);
       }
     });
-  }, [sessionEmail, fetchLive, triggerSync]);
+  }, [sessionEmail, sessionRole, fetchLive, triggerSync]);
 
   // Real-time stream: SSE (/api/events) + Supabase Realtime + Service Worker message bridge + 15s live poll
   useEffect(() => {
@@ -318,13 +331,19 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     const onSwMessage = (ev: MessageEvent) => {
       if (ev.data?.type === "NL_PUSH_RECEIVED") {
         const p = ev.data.payload as { title?: string; body?: string; url?: string; tag?: string };
-        const targetTab: TabId = p?.url?.includes("tab=pag")
+        const rawTab: TabId = p?.url?.includes("tab=pag")
           ? "pag"
           : p?.url?.includes("tab=rev")
             ? "rev"
             : p?.url?.includes("tab=agenda")
               ? "agenda"
               : "alertas";
+        const targetTab: TabId =
+          sessionRole === "team" && (rawTab === "pag" || rawTab === "rev")
+            ? rawTab === "pag"
+              ? "agenda"
+              : "alertas"
+            : rawTab;
         if (p?.title) {
           pushToast({
             id: p.tag || `sw-${Date.now()}`,
@@ -337,8 +356,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         void fetchLive(false);
       } else if (ev.data?.type === "NL_NOTIFICATION_CLICK") {
         const urlStr = String(ev.data.url || "");
-        if (urlStr.includes("tab=pag")) setTab("pag");
-        else if (urlStr.includes("tab=rev")) setTab("rev");
+        if (urlStr.includes("tab=pag")) setTab(sessionRole === "team" ? "agenda" : "pag");
+        else if (urlStr.includes("tab=rev")) setTab(sessionRole === "team" ? "alertas" : "rev");
         else if (urlStr.includes("tab=agenda")) setTab("agenda");
         else setTab("alertas");
       }
@@ -419,8 +438,15 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
   useEffect(() => {
     if (!data) return;
-    syncAppBadge(alertBadgeCount + payBadgeCount);
-  }, [data, alertBadgeCount, payBadgeCount]);
+    const badgeTotal = session?.role === "team" ? alertBadgeCount : alertBadgeCount + payBadgeCount;
+    syncAppBadge(badgeTotal);
+  }, [data, session?.role, alertBadgeCount, payBadgeCount]);
+
+  useEffect(() => {
+    if (session?.role === "team" && (tab === "pag" || tab === "rev")) {
+      setTab("agenda");
+    }
+  }, [session?.role, tab]);
 
   const handleDismissAlert = useCallback(
     (alertId: string) => {
@@ -588,6 +614,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       <LoginScreen
         onSuccess={(user) => {
           setSession(user);
+          setTab("agenda");
           setLoading(true);
           setSplashActive(true);
           void fetchLive(true);
@@ -596,15 +623,24 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     );
   }
 
+  const isAdmin = session.role === "admin";
   const allBookings = data ? Object.values(data.O) : [];
   const gmailConnected = Boolean(data?.gmailConnected);
-  const liveLabel = syncing
-    ? "Sincronizando Gmail…"
-    : gmailConnected
-      ? data?.lastSyncAt
-        ? `Ao vivo · ${formatTime(etParts(data.lastSyncAt).min)}`
-        : "Gmail conectado"
-      : "Gmail pendente";
+  const liveLabel = isAdmin
+    ? syncing
+      ? "Sincronizando Gmail…"
+      : gmailConnected
+        ? data?.lastSyncAt
+          ? `Ao vivo · ${formatTime(etParts(data.lastSyncAt).min)}`
+          : "Gmail conectado"
+        : "Gmail pendente"
+    : syncing
+      ? "Atualizando agenda…"
+      : gmailConnected
+        ? data?.lastSyncAt
+          ? `Agenda ao vivo · ${formatTime(etParts(data.lastSyncAt).min)}`
+          : "Agenda conectada"
+        : "Agenda da Equipe";
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col">
@@ -622,6 +658,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     <h1 className="text-[19px] font-extrabold tracking-tight leading-none">
                       North Live
                     </h1>
+                    {!isAdmin ? (
+                      <span className="px-2 py-0.5 rounded-full bg-[#0EC0E0]/20 border border-[#0EC0E0]/40 text-[#46D3EC] text-[10px] font-extrabold uppercase tracking-wider leading-none">
+                        Equipe
+                      </span>
+                    ) : null}
                   </div>
                   <div className="flex items-center gap-1.5 mt-1">
                     <span
@@ -646,8 +687,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                 <button
                   type="button"
                   disabled={syncing}
-                  onClick={() => void triggerSync(false)}
-                  aria-label="Atualizar e-mails do Gmail"
+                  onClick={() => (isAdmin ? void triggerSync(false) : void fetchLive(false))}
+                  aria-label={isAdmin ? "Atualizar e-mails do Gmail" : "Atualizar agenda"}
                   className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 nl-tap disabled:opacity-60"
                 >
                   <RefreshCw
@@ -657,24 +698,26 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   <span className="hidden xs:inline">Atualizar</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setTeamsOpen(true)}
-                  aria-label="Configurar equipes"
-                  className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 nl-tap"
-                >
-                  <Users className="w-3.5 h-3.5 text-[#46D3EC]" aria-hidden="true" />
-                  <span>Equipes</span>
-                </button>
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => setTeamsOpen(true)}
+                    aria-label="Configurar equipes"
+                    className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 nl-tap"
+                  >
+                    <Users className="w-3.5 h-3.5 text-[#46D3EC]" aria-hidden="true" />
+                    <span>Equipes</span>
+                  </button>
+                ) : null}
 
                 <button
                   type="button"
                   onClick={() => setAdminOpen(true)}
-                  aria-label="Conta e conexão Google"
+                  aria-label={isAdmin ? "Conta e conexão Google" : "Conta da equipe"}
                   className="w-[42px] min-h-[42px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center nl-tap relative"
                 >
                   <Settings className="w-4 h-4 text-[#D7E5EA]" aria-hidden="true" />
-                  {!gmailConnected && session.role === "admin" ? (
+                  {!gmailConnected && isAdmin ? (
                     <span className="w-2.5 h-2.5 rounded-full bg-[#E2701A] border-2 border-[#0A2E3C] absolute -top-0.5 -right-0.5" />
                   ) : null}
                 </button>
@@ -866,6 +909,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             <div key={tab} className="nl-screen-enter">
               {tab === "agenda" ? (
                 <AgendaView
+                  role={session.role}
                   selectedDay={selectedDay}
                   bookingsByKey={data.O}
                   events={data.EV}
@@ -893,7 +937,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                 />
               ) : null}
 
-              {tab === "pag" ? (
+              {isAdmin && tab === "pag" ? (
                 <AlertsAndPaymentsView
                   mode="pag"
                   alerts={data.AL}
@@ -906,7 +950,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                 />
               ) : null}
 
-              {tab === "rev" ? (
+              {isAdmin && tab === "rev" ? (
                 <ReviewsView alerts={data.AL} nowMs={nowMs} />
               ) : null}
             </div>
@@ -918,14 +962,18 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
           aria-label="Seções"
           className="flex-none z-40 w-full bg-[var(--nl-surface)]/95 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
         >
-          <div className="grid grid-cols-4">
-            {(
-              [
-                { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
-                { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
-                { id: "pag", label: "Pagamentos", Icon: DollarSign, badge: payBadgeCount },
-                { id: "rev", label: "Reviews", Icon: Star, badge: 0 },
-              ] as const
+          <div className={`grid ${isAdmin ? "grid-cols-4" : "grid-cols-2"}`}>
+            {(isAdmin
+              ? ([
+                  { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
+                  { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
+                  { id: "pag", label: "Pagamentos", Icon: DollarSign, badge: payBadgeCount },
+                  { id: "rev", label: "Reviews", Icon: Star, badge: 0 },
+                ] as const)
+              : ([
+                  { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
+                  { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
+                ] as const)
             ).map(({ id, label, Icon, badge }) => {
               const active = tab === id;
               return (
@@ -972,14 +1020,16 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       {/* Modals */}
       {data ? (
         <>
-          <TeamsModal
-            open={teamsOpen}
-            onClose={() => setTeamsOpen(false)}
-            bookingsByKey={data.O}
-            events={data.EV}
-            teams={data.teams}
-            onSaveTeams={handleSaveTeams}
-          />
+          {isAdmin ? (
+            <TeamsModal
+              open={teamsOpen}
+              onClose={() => setTeamsOpen(false)}
+              bookingsByKey={data.O}
+              events={data.EV}
+              teams={data.teams}
+              onSaveTeams={handleSaveTeams}
+            />
+          ) : null}
           <AdminGoogleModal
             open={adminOpen}
             onClose={() => setAdminOpen(false)}
