@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { ExternalLink, Mail } from "lucide-react";
+import React, { useMemo, useRef, useState } from "react";
+import { ExternalLink, Mail, Trash2 } from "lucide-react";
 import {
   ALERT_KIND_META,
   computeDailyPaymentTotals,
@@ -27,6 +27,8 @@ interface AlertsAndPaymentsViewProps {
   alerts: AlertItem[];
   bookingsByKey: Record<string, ScheduledBooking>;
   hiddenBookings: Record<string, 1 | -1>;
+  dismissedAlerts?: Record<string, 1>;
+  onDismissAlert?: (id: string) => void;
   paidManual: Record<string, ManualPaymentEntry>;
   nowMs: number;
 }
@@ -38,11 +40,195 @@ const formatUsd = (val: number) =>
     maximumFractionDigits: 2,
   });
 
+interface SwipeableAlertCardProps {
+  item: AlertItem;
+  title: string;
+  detail: string;
+  label: string;
+  hex: string;
+  nowMs: number;
+  onDismiss?: (id: string) => void;
+}
+
+function SwipeableAlertCard({
+  item,
+  title,
+  detail,
+  label,
+  hex,
+  nowMs,
+  onDismiss,
+}: SwipeableAlertCardProps) {
+  const [offsetX, setOffsetX] = useState(0);
+  const [dismissing, setDismissing] = useState(false);
+  const swipeRef = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  function triggerDismiss(direction: number) {
+    if (!onDismiss || dismissing) return;
+    setDismissing(true);
+    setOffsetX(direction >= 0 ? 360 : -360);
+    window.setTimeout(() => {
+      onDismiss(item.id);
+    }, 180);
+  }
+
+  function startSwipe(clientX: number, clientY: number) {
+    if (!onDismiss || dismissing) return;
+    suppressClickRef.current = false;
+    swipeRef.current = { x: clientX, y: clientY, dragging: false };
+  }
+
+  function moveSwipe(clientX: number, clientY: number) {
+    const start = swipeRef.current;
+    if (!start || dismissing) return;
+    const dx = clientX - start.x;
+    const dy = clientY - start.y;
+    if (!start.dragging) {
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        start.dragging = true;
+        suppressClickRef.current = true;
+      } else if (Math.abs(dy) > 12) {
+        swipeRef.current = null;
+        setOffsetX(0);
+        return;
+      } else {
+        return;
+      }
+    }
+    setOffsetX(dx);
+  }
+
+  function endSwipe() {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    if (!start || !start.dragging) {
+      setOffsetX(0);
+      return;
+    }
+    if (Math.abs(offsetX) >= 72) {
+      triggerDismiss(offsetX >= 0 ? 1 : -1);
+    } else {
+      setOffsetX(0);
+    }
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 80);
+  }
+
+  const swipingActive = Math.abs(offsetX) > 4 || dismissing;
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl">
+      {swipingActive ? (
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 rounded-2xl bg-[#D93636] text-white flex items-center px-4 text-xs font-bold gap-1.5 ${
+            offsetX < 0 ? "justify-end" : "justify-start"
+          }`}
+        >
+          <Trash2 className="w-4 h-4" />
+          <span>Limpar</span>
+        </div>
+      ) : null}
+
+      <div
+        onTouchStart={(e) => {
+          if (e.touches[0]) startSwipe(e.touches[0].clientX, e.touches[0].clientY);
+        }}
+        onTouchMove={(e) => {
+          if (e.touches[0]) moveSwipe(e.touches[0].clientX, e.touches[0].clientY);
+        }}
+        onTouchEnd={endSwipe}
+        onTouchCancel={endSwipe}
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          startSwipe(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType === "mouse" && e.buttons === 0) return;
+          moveSwipe(e.clientX, e.clientY);
+        }}
+        onPointerUp={endSwipe}
+        onPointerCancel={endSwipe}
+        onClickCapture={(e) => {
+          if (suppressClickRef.current) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+        style={{
+          borderLeftColor: hex,
+          transform: `translate3d(${offsetX}px, 0, 0)`,
+          opacity: dismissing ? 0 : Math.max(0.35, 1 - Math.abs(offsetX) / 280),
+          transition: swipeRef.current?.dragging
+            ? "none"
+            : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
+        }}
+        className="relative rounded-2xl border border-[var(--nl-border)] border-l-[5px] bg-[var(--nl-surface)] p-3.5 space-y-1.5 touch-pan-y select-none cursor-grab active:cursor-grabbing"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span
+              style={{ color: hex }}
+              className="block text-xs font-bold uppercase tracking-wide"
+            >
+              {label}
+              {item.amt ? ` · ${item.amt}` : ""}
+            </span>
+            <h4 className="text-[15.5px] font-bold leading-snug break-words">
+              {title}
+            </h4>
+          </div>
+          <time className="text-xs text-[var(--nl-muted)] tabular-nums whitespace-nowrap pt-0.5">
+            {relativeWhen(item.t, nowMs)}
+          </time>
+        </div>
+
+        {detail ? (
+          <p className="text-[13px] text-[var(--nl-muted)] leading-relaxed break-words">
+            {detail}
+          </p>
+        ) : null}
+
+        {item.k !== "notice" || item.b ? (
+          <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold">
+            {item.k !== "notice" ? (
+              <a
+                href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(item.id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
+              >
+                <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                Ver e-mail
+              </a>
+            ) : null}
+            {item.b ? (
+              <a
+                href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(item.b)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                Booking #{item.b}
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function AlertsAndPaymentsView({
   mode,
   alerts,
   bookingsByKey,
   hiddenBookings,
+  dismissedAlerts,
+  onDismissAlert,
   paidManual,
   nowMs,
 }: AlertsAndPaymentsViewProps) {
@@ -54,11 +240,12 @@ export function AlertsAndPaymentsView({
     const cutoff = nowMs - 7 * 86_400_000;
     return alerts
       .filter((a) => {
+        if (dismissedAlerts?.[a.id]) return false;
         const meta = ALERT_KIND_META[a.k];
         return meta?.tab === tabKey && a.t > cutoff;
       })
       .sort((a, b) => b.t - a.t);
-  }, [alerts, nowMs, tabKey]);
+  }, [alerts, dismissedAlerts, nowMs, tabKey]);
 
   const distinctKinds = useMemo(
     () => [...new Set(items.map((a) => a.k))],
@@ -194,62 +381,16 @@ export function AlertsAndPaymentsView({
             }
 
             return (
-              <div
+              <SwipeableAlertCard
                 key={item.id}
-                style={{ borderLeftColor: meta.hex }}
-                className="rounded-2xl border border-[var(--nl-border)] border-l-[5px] bg-[var(--nl-surface)] p-3.5 space-y-1.5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span
-                      style={{ color: meta.hex }}
-                      className="block text-xs font-bold uppercase tracking-wide"
-                    >
-                      {meta.label}
-                      {item.amt ? ` · ${item.amt}` : ""}
-                    </span>
-                    <h4 className="text-[15.5px] font-bold leading-snug break-words">
-                      {title}
-                    </h4>
-                  </div>
-                  <time className="text-xs text-[var(--nl-muted)] tabular-nums whitespace-nowrap pt-0.5">
-                    {relativeWhen(item.t, nowMs)}
-                  </time>
-                </div>
-
-                {detail ? (
-                  <p className="text-[13px] text-[var(--nl-muted)] leading-relaxed break-words">
-                    {detail}
-                  </p>
-                ) : null}
-
-                {item.k !== "notice" || item.b ? (
-                  <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold">
-                    {item.k !== "notice" ? (
-                      <a
-                        href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(item.id)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
-                      >
-                        <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                        Ver e-mail
-                      </a>
-                    ) : null}
-                    {item.b ? (
-                      <a
-                        href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(item.b)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                        Booking #{item.b}
-                      </a>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
+                item={item}
+                title={title}
+                detail={detail}
+                label={meta.label}
+                hex={meta.hex}
+                nowMs={nowMs}
+                onDismiss={onDismissAlert}
+              />
             );
           })}
         </div>

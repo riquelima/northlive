@@ -178,3 +178,41 @@ export async function showForegroundBrowserNotification(params: {
     /* ignore in restricted browser contexts */
   }
 }
+
+export function syncAppBadge(count: number): void {
+  if (typeof navigator === "undefined") return;
+  const nav = navigator as Navigator & {
+    setAppBadge?: (contents?: number) => Promise<void>;
+    clearAppBadge?: () => Promise<void>;
+  };
+  try {
+    if (count > 0 && typeof nav.setAppBadge === "function") {
+      void nav.setAppBadge(count).catch(() => undefined);
+    } else if (typeof nav.clearAppBadge === "function") {
+      void nav.clearAppBadge().catch(() => undefined);
+    } else if (typeof nav.setAppBadge === "function") {
+      void nav.setAppBadge(0).catch(() => undefined);
+    }
+  } catch {
+    /* ignore in unsupported contexts */
+  }
+}
+
+export async function closeAlertNotifications(
+  alertId: string,
+  clearAll = false,
+): Promise<void> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg || typeof reg.getNotifications !== "function") return;
+    const notifications = await reg.getNotifications();
+    for (const n of notifications) {
+      if (clearAll || n.tag === alertId || n.tag === `nl-fg-${alertId}`) {
+        n.close();
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+}

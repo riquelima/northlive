@@ -83,6 +83,7 @@ export const CRITICAL_ALERT_KINDS = new Set<MessageKind>([
   "money",
   "bdec",
   "deact",
+  "notice",
 ]);
 
 /** Fixed weekly slots seeded per Anna's conversation for Naturalbody SPA. */

@@ -15,10 +15,12 @@ import {
   X,
 } from "lucide-react";
 import {
+  closeAlertNotifications,
   detectPushCapabilities,
   enablePushNotifications,
   ensureServiceWorkerRegistration,
   showForegroundBrowserNotification,
+  syncAppBadge,
   syncExistingPushSubscription,
   type PushClientCapabilities,
 } from "@/lib/client/push-client";
@@ -86,6 +88,30 @@ interface NorthLiveAppProps {
   initialSession: Pick<UserSession, "email" | "role"> | null;
 }
 
+const DISMISSED_ALERTS_KEY = "nl_dismissed_alerts";
+
+function readDismissedAlerts(): Record<string, 1> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(DISMISSED_ALERTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed)) {
+      const map: Record<string, 1> = {};
+      for (const id of parsed) {
+        if (typeof id === "string" && id) map[id] = 1;
+      }
+      return map;
+    }
+    if (parsed && typeof parsed === "object") {
+      return parsed as Record<string, 1>;
+    }
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
 export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const [session, setSession] = useState(initialSession);
   const [data, setData] = useState<LivePayload | null>(null);
@@ -101,6 +127,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const [adminOpen, setAdminOpen] = useState(false);
   const [splashActive, setSplashActive] = useState(false);
   const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
+  const [dismissedAlerts, setDismissedAlerts] = useState<Record<string, 1>>({});
   const [liveToasts, setLiveToasts] = useState<LiveToastItem[]>([]);
   const [pushCaps, setPushCaps] = useState<PushClientCapabilities>({
     supported: false,
@@ -365,6 +392,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   }, [nowMs]);
 
   useEffect(() => {
+    setDismissedAlerts(readDismissedAlerts());
+  }, []);
+
+  useEffect(() => {
     if (!daysStrip.some((d) => d.key === selectedDay)) {
       setSelectedDay(todayParts.key);
     }
@@ -375,6 +406,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     let aCount = 0;
     let pCount = 0;
     for (const item of data.AL) {
+      if (dismissedAlerts[item.id]) continue;
       if (etParts(item.t).key !== todayParts.key) continue;
       if (!CRITICAL_ALERT_KINDS.has(item.k)) continue;
       const meta = ALERT_KIND_META[item.k];
@@ -382,7 +414,48 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       if (meta?.tab === "p") pCount++;
     }
     return { alertBadgeCount: aCount, payBadgeCount: pCount };
-  }, [data, todayParts.key]);
+  }, [data, dismissedAlerts, todayParts.key]);
+
+  useEffect(() => {
+    if (!data) return;
+    syncAppBadge(alertBadgeCount + payBadgeCount);
+  }, [data, alertBadgeCount, payBadgeCount]);
+
+  const handleDismissAlert = useCallback(
+    (alertId: string) => {
+      if (!alertId) return;
+      setDismissedAlerts((prev) => {
+        if (prev[alertId]) return prev;
+        const keys = Object.keys(prev);
+        const trimmed =
+          keys.length >= 450
+            ? Object.fromEntries(keys.slice(-400).map((k) => [k, 1 as const]))
+            : { ...prev };
+        const next: Record<string, 1> = { ...trimmed, [alertId]: 1 };
+        try {
+          window.localStorage.setItem(DISMISSED_ALERTS_KEY, JSON.stringify(Object.keys(next)));
+        } catch {
+          /* ignore */
+        }
+
+        let remaining = 0;
+        if (data) {
+          const todayKey = etParts(nowMs).key;
+          for (const item of data.AL) {
+            if (next[item.id]) continue;
+            if (etParts(item.t).key !== todayKey) continue;
+            if (!CRITICAL_ALERT_KINDS.has(item.k)) continue;
+            const meta = ALERT_KIND_META[item.k];
+            if (meta?.tab === "a" || meta?.tab === "p") remaining++;
+          }
+        }
+        syncAppBadge(remaining);
+        void closeAlertNotifications(alertId, remaining === 0);
+        return next;
+      });
+    },
+    [data, nowMs],
+  );
 
   async function handleSaveManualPay(key: string, entry: ManualPaymentEntry | null) {
     const res = await fetch("/api/ops/pay", {
@@ -812,6 +885,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   alerts={data.AL}
                   bookingsByKey={data.O}
                   hiddenBookings={data.hiddenBookings}
+                  dismissedAlerts={dismissedAlerts}
+                  onDismissAlert={handleDismissAlert}
                   paidManual={data.paidManual}
                   nowMs={nowMs}
                 />
@@ -823,6 +898,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   alerts={data.AL}
                   bookingsByKey={data.O}
                   hiddenBookings={data.hiddenBookings}
+                  dismissedAlerts={dismissedAlerts}
+                  onDismissAlert={handleDismissAlert}
                   paidManual={data.paidManual}
                   nowMs={nowMs}
                 />
