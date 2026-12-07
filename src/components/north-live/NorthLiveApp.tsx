@@ -335,8 +335,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         const now = Date.now();
         setNowMs(now);
         setPushCaps(detectPushCapabilities());
-        if (data?.gmailConnected && now - lastPollRef.current > 10_000) {
-          void fetchLive(true);
+        if (now - lastPollRef.current > 3_000) {
+          void fetchLive(Boolean(data?.gmailConnected));
         }
       }
     };

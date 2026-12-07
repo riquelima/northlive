@@ -1,7 +1,10 @@
-import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { OAUTH_STATE_COOKIE_NAME, getServerSession } from "@/lib/server/auth";
+import {
+  OAUTH_STATE_COOKIE_NAME,
+  createOAuthStateToken,
+  getServerSession,
+} from "@/lib/server/auth";
 import { buildGoogleOAuthUrl } from "@/lib/server/gmail-sync";
 import { getRequestOrigin, isHttpsRequest } from "@/lib/server/origin";
 
@@ -14,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const state = crypto.randomBytes(24).toString("base64url");
+    const state = createOAuthStateToken(session.email);
     const cookieStore = await cookies();
     cookieStore.set(OAUTH_STATE_COOKIE_NAME, state, {
       httpOnly: true,

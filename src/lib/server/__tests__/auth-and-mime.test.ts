@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  createOAuthStateToken,
   createSessionToken,
+  verifyOAuthStateToken,
   verifySessionToken,
   verifyCredentials,
 } from "../auth";
@@ -104,5 +106,18 @@ describe("server auth and mime helpers", () => {
       process.env.GOOGLE_CLIENT_ID = prevId;
       process.env.GOOGLE_CLIENT_SECRET = prevSec;
     }
+  });
+
+  it("creates and verifies signed OAuth state tokens for iOS PWA callback continuity", () => {
+    const state = createOAuthStateToken("northcleaningatl@gmail.com", "test-secret-key", 60_000);
+    expect(verifyOAuthStateToken(state, "test-secret-key")).toEqual({
+      email: "northcleaningatl@gmail.com",
+      role: "admin",
+    });
+    expect(verifyOAuthStateToken(`${state.slice(0, -3)}abc`, "test-secret-key")).toBeNull();
+    expect(verifyOAuthStateToken(state, "wrong-secret")).toBeNull();
+
+    const expired = createOAuthStateToken("northcleaningatl@gmail.com", "test-secret-key", -10);
+    expect(verifyOAuthStateToken(expired, "test-secret-key")).toBeNull();
   });
 });

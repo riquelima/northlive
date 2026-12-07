@@ -6,6 +6,7 @@ export const SESSION_COOKIE_NAME = "nl_session";
 export const OAUTH_STATE_COOKIE_NAME = "nl_oauth_state";
 const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000; // 365 days sliding session
 const SESSION_RENEW_THRESHOLD_MS = 330 * 24 * 60 * 60 * 1000; // Renew if > 35 days elapsed
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 function getSessionSecret(overrideSecret?: string): string {
   return (
@@ -63,6 +64,51 @@ export function verifySessionToken(
     }
     if (Date.now() > parsed.exp) return null;
     return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function createOAuthStateToken(
+  email: string,
+  overrideSecret?: string,
+  ttlMs: number = OAUTH_STATE_TTL_MS,
+): string {
+  const payload = {
+    email,
+    role: "admin" as const,
+    nonce: crypto.randomBytes(12).toString("base64url"),
+    exp: Date.now() + ttlMs,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = signPayload(encoded, getSessionSecret(overrideSecret));
+  return `${encoded}.${sig}`;
+}
+
+export function verifyOAuthStateToken(
+  token: string | undefined | null,
+  overrideSecret?: string,
+): { email: string; role: "admin" } | null {
+  if (!token || !token.includes(".")) return null;
+  const [encoded, sig] = token.split(".", 2);
+  if (!encoded || !sig) return null;
+
+  const expectedSig = signPayload(encoded, getSessionSecret(overrideSecret));
+  if (!safeEqual(sig, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf8"),
+    ) as { email?: string; role?: string; exp?: number };
+    if (
+      !parsed?.email ||
+      parsed.role !== "admin" ||
+      typeof parsed.exp !== "number" ||
+      Date.now() > parsed.exp
+    ) {
+      return null;
+    }
+    return { email: parsed.email, role: "admin" };
   } catch {
     return null;
   }
