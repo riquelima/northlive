@@ -147,6 +147,7 @@ async function readSupabaseStateRow(supa: {
     lastSyncStatus:
       (row.last_sync_status as NorthLivePersistedState["lastSyncStatus"]) || "idle",
     lastSyncError: (row.last_sync_error as string | null) ?? null,
+    updatedAt: row.updated_at ? Date.parse(String(row.updated_at)) : undefined,
     messages: (row.messages as NorthLivePersistedState["messages"]) || {},
     teams: (row.teams as NorthLivePersistedState["teams"]) || {},
     recurring: Array.isArray(row.recurring)
@@ -227,17 +228,22 @@ export async function saveState(
     const finalState: NorthLivePersistedState = {
       ...updated,
       messages: prunedMessages,
+      updatedAt: Date.now(),
     };
 
     if (supa) {
       await writeSupabaseStateRow(supa, finalState);
-      emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
+      if (finalState.lastSyncStatus !== "syncing") {
+        emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
+      }
       return finalState;
     }
 
     const disk = await readDisk();
     await writeDisk({ ...disk, state: finalState });
-    emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
+    if (finalState.lastSyncStatus !== "syncing") {
+      emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
+    }
     return finalState;
   });
 }

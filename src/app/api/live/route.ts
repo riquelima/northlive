@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   if (
     autoPoll &&
     hasGmailToken &&
-    !shouldSkipAutoPoll(state.lastSyncAt)
+    !shouldSkipAutoPoll(state)
   ) {
     const needsFull =
       !state.lastFullSyncAt || Date.now() - state.lastFullSyncAt > 30 * 60_000;

@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   }
 
   const state = await loadState();
-  if (shouldSkipAutoPoll(state.lastSyncAt)) {
+  if (shouldSkipAutoPoll(state)) {
     return NextResponse.json({ ok: true, skipped: "recent_sync" });
   }
 

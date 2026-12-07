@@ -188,6 +188,7 @@ export interface NorthLivePersistedState {
   lastFullSyncAt: number | null;
   lastSyncStatus: "idle" | "syncing" | "ok" | "error";
   lastSyncError: string | null;
+  updatedAt?: number;
   messages: Record<string, ParsedMessage>;
   teams: Record<string, string>;
   recurring: RecurringRule[];

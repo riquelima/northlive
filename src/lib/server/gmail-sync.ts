@@ -5,7 +5,7 @@ import {
 } from "@/lib/north-live/email-parser";
 import { buildSchedule } from "@/lib/north-live/schedule-engine";
 import { addDays, etParts, gmailQueryDate } from "@/lib/north-live/time";
-import type { ParsedMessage } from "@/lib/north-live/types";
+import type { NorthLivePersistedState, ParsedMessage } from "@/lib/north-live/types";
 import { extractGmailMessageContent, type GmailApiMessageResource } from "./gmail-mime";
 import {
   buildPushPayloadsForNewMessages,
@@ -273,8 +273,8 @@ function isGmailRateLimit(status: number, body: string): boolean {
   return /quota|rateLimitExceeded|userRateLimitExceeded|Total Query Cost/i.test(body);
 }
 
-const MAX_FETCH_PER_SYNC = 60;
-const CHECKPOINT_EVERY = 20;
+const MAX_FETCH_PER_SYNC = 45;
+const CHECKPOINT_EVERY = 15;
 
 async function gmailFetchJson<T>(
   url: string,
@@ -364,9 +364,26 @@ function buildSyncQueries(full: boolean, nowMs: number): Array<{ q: string; maxP
 let activeSyncPromise: Promise<{ synced: number; email: string | null }> | null = null;
 let lastSyncFailureAt = 0;
 
-export function shouldSkipAutoPoll(lastSyncAt: number | null, nowMs = Date.now()): boolean {
-  if (lastSyncFailureAt && nowMs - lastSyncFailureAt < 60_000) return true;
-  if (lastSyncAt && nowMs - lastSyncAt < 45_000) return true;
+export function shouldSkipAutoPoll(
+  state: Pick<NorthLivePersistedState, "lastSyncAt" | "lastSyncStatus" | "updatedAt">,
+  nowMs = Date.now(),
+): boolean {
+  if (lastSyncFailureAt && nowMs - lastSyncFailureAt < 75_000) return true;
+  if (
+    state.lastSyncStatus === "syncing" &&
+    state.updatedAt &&
+    nowMs - state.updatedAt < 45_000
+  ) {
+    return true;
+  }
+  if (
+    state.lastSyncStatus === "error" &&
+    state.updatedAt &&
+    nowMs - state.updatedAt < 75_000
+  ) {
+    return true;
+  }
+  if (state.lastSyncAt && nowMs - state.lastSyncAt < 45_000) return true;
   return false;
 }
 
@@ -497,11 +514,12 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
 
       return { synced: newlyParsed, email: auth.email };
     } catch (err) {
-      if (dirtySinceCheckpoint > 0) {
-        await flushCheckpoint(false, false).catch(() => undefined);
-      }
       lastSyncFailureAt = Date.now();
       const msg = err instanceof Error ? err.message : "Erro desconhecido no Gmail.";
+      if (newlyParsed > 0) {
+        await flushCheckpoint(true, false).catch(() => undefined);
+        return { synced: newlyParsed, email: auth.email };
+      }
       await saveState((cur) => ({
         ...cur,
         lastSyncStatus: "error",
