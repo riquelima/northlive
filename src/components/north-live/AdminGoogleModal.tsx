@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   BellRing,
   CheckCircle2,
@@ -57,6 +57,8 @@ const WEEKDAY_NAMES = [
   "Sábado",
 ];
 
+const PWA_HINT_DISMISSED_KEY = "nl_pwa_hint_dismissed";
+
 export function AdminGoogleModal({
   open,
   onClose,
@@ -77,6 +79,7 @@ export function AdminGoogleModal({
 }: AdminGoogleModalProps) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackIsError, setFeedbackIsError] = useState(false);
 
   const [newCustomer, setNewCustomer] = useState("");
   const [newWd, setNewWd] = useState(1);
@@ -84,11 +87,78 @@ export function AdminGoogleModal({
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
   const [noticeAudience, setNoticeAudience] = useState<"team" | "all">("all");
+  const [pwaHintDismissed, setPwaHintDismissed] = useState(false);
+  const [hintOffsetX, setHintOffsetX] = useState(0);
+  const [hintDismissing, setHintDismissing] = useState(false);
+  const swipeStartRef = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
   const { mounted, closing } = useAnimatedModal(open, onClose);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(PWA_HINT_DISMISSED_KEY) === "1") {
+        setPwaHintDismissed(true);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, []);
 
   if (!mounted) return null;
 
   const isAdmin = role === "admin";
+
+  function dismissPwaHint(direction = 1) {
+    setHintDismissing(true);
+    setHintOffsetX(direction >= 0 ? 320 : -320);
+    try {
+      window.localStorage.setItem(PWA_HINT_DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage restrictions
+    }
+    window.setTimeout(() => {
+      setPwaHintDismissed(true);
+      setHintDismissing(false);
+      setHintOffsetX(0);
+    }, 180);
+  }
+
+  function startHintSwipe(clientX: number, clientY: number) {
+    if (hintDismissing) return;
+    swipeStartRef.current = { x: clientX, y: clientY, dragging: false };
+  }
+
+  function moveHintSwipe(clientX: number, clientY: number) {
+    const start = swipeStartRef.current;
+    if (!start || hintDismissing) return;
+    const dx = clientX - start.x;
+    const dy = clientY - start.y;
+    if (!start.dragging) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        start.dragging = true;
+      } else if (Math.abs(dy) > 12) {
+        swipeStartRef.current = null;
+        setHintOffsetX(0);
+        return;
+      } else {
+        return;
+      }
+    }
+    setHintOffsetX(dx);
+  }
+
+  function endHintSwipe() {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || !start.dragging) {
+      setHintOffsetX(0);
+      return;
+    }
+    if (Math.abs(hintOffsetX) >= 72) {
+      dismissPwaHint(hintOffsetX >= 0 ? 1 : -1);
+    } else {
+      setHintOffsetX(0);
+    }
+  }
 
   async function handleAddRecurring() {
     const cu = newCustomer.trim();
@@ -164,13 +234,13 @@ export function AdminGoogleModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-4 pr-0.5">
+        <div className="flex-1 overflow-y-auto no-scrollbar space-y-4">
           {/* Google Gmail OAuth Card */}
           {isAdmin ? (
             <section className="rounded-2xl bg-[#0A2E3C] text-white p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#46D3EC]">
-                  Integração Gmail (Ao Vivo)
+                  Integração Gmail
                 </span>
                 {gmailConnected ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#1F9D5A]/25 text-[#7EF0A8] text-xs font-semibold">
@@ -217,10 +287,12 @@ export function AdminGoogleModal({
                       onClick={async () => {
                         setBusy(true);
                         setFeedback(null);
+                        setFeedbackIsError(false);
                         try {
                           await onTriggerFullSync();
                           setFeedback("Histórico completo sincronizado!");
                         } catch (e) {
+                          setFeedbackIsError(true);
                           setFeedback(e instanceof Error ? e.message : "Erro ao sincronizar.");
                         } finally {
                           setBusy(false);
@@ -262,7 +334,7 @@ export function AdminGoogleModal({
                 </div>
                 <div>
                   <h3 className="text-sm font-bold leading-tight">
-                    Enviar Aviso / Push para a Equipe
+                    Enviar Aviso / Push
                   </h3>
                   <p className="text-[11.5px] text-[var(--nl-muted)]">
                     Publica em Alertas, envia push aos celulares e dispara no grupo do WhatsApp.
@@ -319,6 +391,7 @@ export function AdminGoogleModal({
                   onClick={async () => {
                     setBusy(true);
                     setFeedback(null);
+                    setFeedbackIsError(false);
                     try {
                       const res = await onSendBroadcast({
                         title: noticeTitle.trim(),
@@ -327,6 +400,8 @@ export function AdminGoogleModal({
                       });
                       setNoticeTitle("");
                       setNoticeMessage("");
+                      const waFailed = Boolean(res.whatsapp && !res.whatsapp.ok);
+                      setFeedbackIsError(waFailed);
                       const waText = res.whatsapp?.ok
                         ? " e enviado no grupo do WhatsApp"
                         : res.whatsapp?.configured
@@ -338,6 +413,7 @@ export function AdminGoogleModal({
                           : `Aviso publicado nos Alertas${waText}!`,
                       );
                     } catch (err) {
+                      setFeedbackIsError(true);
                       setFeedback(
                         err instanceof Error ? err.message : "Erro ao enviar notificação.",
                       );
@@ -477,8 +553,10 @@ export function AdminGoogleModal({
                     onClick={async () => {
                       setBusy(true);
                       setFeedback(null);
+                      setFeedbackIsError(false);
                       try {
                         const r = await onEnablePush();
+                        setFeedbackIsError(!r.ok);
                         setFeedback(r.ok ? "Notificações ativadas!" : r.error || "Não foi possível ativar.");
                       } finally {
                         setBusy(false);
@@ -495,6 +573,7 @@ export function AdminGoogleModal({
                     onClick={async () => {
                       setBusy(true);
                       setFeedback(null);
+                      setFeedbackIsError(false);
                       try {
                         await onTestPush();
                         setFeedback("Notificação de teste enviada!");
@@ -512,19 +591,66 @@ export function AdminGoogleModal({
           </section>
 
           {/* iPhone PWA Install Hint */}
-          <section className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/40 p-3.5 flex items-start gap-3">
-            <Smartphone className="w-5 h-5 text-[#0A7A92] flex-none mt-0.5" aria-hidden="true" />
-            <div className="text-xs text-[var(--nl-muted)] leading-relaxed">
-              <b className="text-[var(--nl-ink)] block mb-0.5">
-                Instalar no iPhone como App
-              </b>
-              No Safari, toque em <b>Compartilhar</b> e escolha{" "}
-              <b>Adicionar à Tela de Início</b> para abrir o North Live em tela cheia com o ícone oficial da North Cleaning ATL.
-            </div>
-          </section>
+          {!pwaHintDismissed ? (
+            <section
+              onTouchStart={(e) => {
+                if (e.touches[0]) startHintSwipe(e.touches[0].clientX, e.touches[0].clientY);
+              }}
+              onTouchMove={(e) => {
+                if (e.touches[0]) moveHintSwipe(e.touches[0].clientX, e.touches[0].clientY);
+              }}
+              onTouchEnd={endHintSwipe}
+              onTouchCancel={endHintSwipe}
+              onPointerDown={(e) => {
+                if (e.pointerType === "mouse" && e.button !== 0) return;
+                if ((e.target as HTMLElement)?.closest("button")) return;
+                startHintSwipe(e.clientX, e.clientY);
+              }}
+              onPointerMove={(e) => {
+                if (e.pointerType === "mouse" && e.buttons === 0) return;
+                moveHintSwipe(e.clientX, e.clientY);
+              }}
+              onPointerUp={endHintSwipe}
+              onPointerCancel={endHintSwipe}
+              style={{
+                transform: `translate3d(${hintOffsetX}px, 0, 0)`,
+                opacity: hintDismissing ? 0 : Math.max(0.25, 1 - Math.abs(hintOffsetX) / 220),
+                transition: swipeStartRef.current?.dragging
+                  ? "none"
+                  : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
+              }}
+              className="relative rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/40 p-3.5 pr-9 flex items-start gap-3 touch-pan-y select-none cursor-grab active:cursor-grabbing"
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dismissPwaHint(1);
+                }}
+                aria-label="Descartar aviso de instalação"
+                className="absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center text-[var(--nl-muted)] hover:text-[var(--nl-ink)] hover:bg-[var(--nl-surface-muted)] nl-tap-sm"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <Smartphone className="w-5 h-5 text-[#0A7A92] flex-none mt-0.5" aria-hidden="true" />
+              <div className="text-xs text-[var(--nl-muted)] leading-relaxed">
+                <b className="text-[var(--nl-ink)] block mb-0.5">
+                  Instalar no iPhone como App
+                </b>
+                No Safari, toque em <b>Compartilhar</b> e escolha{" "}
+                <b>Adicionar à Tela de Início</b> para abrir o North Live em tela cheia com o ícone oficial da North Cleaning ATL.
+              </div>
+            </section>
+          ) : null}
 
           {feedback ? (
-            <p className="text-xs text-center font-semibold text-[#0A7A92] dark:text-[#46D3EC]">
+            <p
+              className={`text-xs text-center font-semibold ${
+                feedbackIsError
+                  ? "text-[#D93636] dark:text-[#FF8A80]"
+                  : "text-[#0A7A92] dark:text-[#46D3EC]"
+              }`}
+            >
               {feedback}
             </p>
           ) : null}

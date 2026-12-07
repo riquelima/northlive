@@ -75,6 +75,16 @@ export async function POST(request: Request) {
       sendWhatsAppGroupMessage({ title, message }),
     ]);
 
+    console.info("[push/broadcast] dispatched", {
+      id: noticeId,
+      audience,
+      pushSent: pushRes.sent,
+      pushFailed: pushRes.failed,
+      whatsappConfigured: whatsappRes.configured,
+      whatsappOk: whatsappRes.ok,
+      whatsappError: whatsappRes.error || null,
+    });
+
     return NextResponse.json({
       ok: true,
       id: noticeId,
