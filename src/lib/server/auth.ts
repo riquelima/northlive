@@ -118,6 +118,21 @@ export interface CredentialEnv {
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
   TEAM_PIN?: string;
+  TEAM_PINS?: string;
+  TEAM_TEST_PIN?: string;
+}
+
+function readTeamPins(env: Record<string, string | undefined>): string[] {
+  const rawSources = [env.TEAM_PIN, env.TEAM_PINS, env.TEAM_TEST_PIN];
+  const pins = new Set<string>();
+  for (const src of rawSources) {
+    if (!src) continue;
+    for (const part of String(src).split(",")) {
+      const trimmed = part.trim();
+      if (trimmed) pins.add(trimmed);
+    }
+  }
+  return [...pins];
 }
 
 export function verifyCredentials(
@@ -141,14 +156,15 @@ export function verifyCredentials(
     return { email: adminEmail, role: "admin" };
   }
 
-  const teamPin = String(env.TEAM_PIN || "").trim();
+  const teamPins = readTeamPins(env);
+  const trimmedSecret = secret.trim();
   if (
-    teamPin &&
+    teamPins.length > 0 &&
     (normalizedEmail === "equipe" ||
       normalizedEmail === "team" ||
       normalizedEmail === "equipe@northcleaningatl.com" ||
       normalizedEmail === "") &&
-    safeEqual(secret, teamPin)
+    teamPins.some((pin) => safeEqual(trimmedSecret, pin))
   ) {
     return { email: "equipe@northcleaningatl.com", role: "team" };
   }

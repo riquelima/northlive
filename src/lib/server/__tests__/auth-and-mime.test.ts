@@ -30,6 +30,7 @@ describe("server auth and mime helpers", () => {
       ADMIN_EMAIL: "northcleaningatl@gmail.com",
       ADMIN_PASSWORD: "north123",
       TEAM_PIN: "team999",
+      TEAM_TEST_PIN: "EQUIPETESTE",
     };
 
     expect(verifyCredentials("northcleaningatl@gmail.com", "north123", env)).toEqual({
@@ -45,6 +46,15 @@ describe("server auth and mime helpers", () => {
       email: "equipe@northcleaningatl.com",
       role: "team",
     });
+    expect(verifyCredentials("equipe", "EQUIPETESTE", env)).toEqual({
+      email: "equipe@northcleaningatl.com",
+      role: "team",
+    });
+    expect(verifyCredentials("equipe", " EQUIPETESTE ", env)).toEqual({
+      email: "equipe@northcleaningatl.com",
+      role: "team",
+    });
+    expect(verifyCredentials("equipe", "equipeteste", env)).toBeNull();
   });
 
   it("recursively extracts headers and base64url plain/html bodies from Gmail payload", () => {
