@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import {
+  createSessionToken,
+  verifySessionToken,
+  verifyCredentials,
+} from "../auth";
+import { extractGmailMessageContent } from "../gmail-mime";
+import { buildGoogleOAuthUrl } from "../gmail-sync";
+
+describe("server auth and mime helpers", () => {
+  it("creates and verifies HMAC signed session tokens and rejects tampering", () => {
+    const token = createSessionToken(
+      { email: "northcleaningatl@gmail.com", role: "admin" },
+      "test-secret-key",
+      60_000,
+    );
+    const verified = verifySessionToken(token, "test-secret-key");
+    expect(verified?.email).toBe("northcleaningatl@gmail.com");
+    expect(verified?.role).toBe("admin");
+
+    const tampered = `${token.slice(0, -4)}xxxx`;
+    expect(verifySessionToken(tampered, "test-secret-key")).toBeNull();
+    expect(verifySessionToken(token, "wrong-secret")).toBeNull();
+  });
+
+  it("verifies configured admin credentials", () => {
+    const env = {
+      ADMIN_EMAIL: "northcleaningatl@gmail.com",
+      ADMIN_PASSWORD: "north123",
+      TEAM_PIN: "team999",
+    };
+
+    expect(verifyCredentials("northcleaningatl@gmail.com", "north123", env)).toEqual({
+      email: "northcleaningatl@gmail.com",
+      role: "admin",
+    });
+    expect(verifyCredentials("NORTHCLEANINGATL@GMAIL.COM", "north123", env)).toEqual({
+      email: "northcleaningatl@gmail.com",
+      role: "admin",
+    });
+    expect(verifyCredentials("northcleaningatl@gmail.com", "wrong", env)).toBeNull();
+    expect(verifyCredentials("equipe", "team999", env)).toEqual({
+      email: "equipe@northcleaningatl.com",
+      role: "team",
+    });
+  });
+
+  it("recursively extracts headers and base64url plain/html bodies from Gmail payload", () => {
+    const b64 = (s: string) =>
+      Buffer.from(s, "utf8")
+        .toString("base64")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/g, "");
+
+    const payload = {
+      id: "1900abc",
+      internalDate: "1796659200000",
+      snippet: "Fallback snippet",
+      payload: {
+        headers: [
+          { name: "Subject", value: "Maria Silva has clocked in for booking #3767" },
+          { name: "From", value: "contact@northcleaningatl.com" },
+        ],
+        mimeType: "multipart/alternative",
+        parts: [
+          {
+            mimeType: "text/plain",
+            body: { data: b64("Hi North Cleaning ATL, Maria Silva clocked in.") },
+          },
+          {
+            mimeType: "text/html",
+            body: { data: b64("<p>Hi North Cleaning ATL</p>") },
+          },
+        ],
+      },
+    };
+
+    const parsed = extractGmailMessageContent(payload);
+    expect(parsed.subject).toBe("Maria Silva has clocked in for booking #3767");
+    expect(parsed.from).toBe("contact@northcleaningatl.com");
+    expect(parsed.internalDateMs).toBe(1796659200000);
+    expect(parsed.plainBody).toContain("Maria Silva clocked in");
+    expect(parsed.htmlBody).toContain("<p>Hi North Cleaning ATL</p>");
+  });
+
+  it("builds a Google OAuth offline consent URL requesting gmail.readonly", () => {
+    const prevId = process.env.GOOGLE_CLIENT_ID;
+    const prevSec = process.env.GOOGLE_CLIENT_SECRET;
+    process.env.GOOGLE_CLIENT_ID = "test-client-id";
+    process.env.GOOGLE_CLIENT_SECRET = "test-client-secret";
+    try {
+      const authUrl = new URL(
+        buildGoogleOAuthUrl({ origin: "http://localhost:3000", state: "csrf-123" }),
+      );
+      expect(authUrl.origin).toBe("https://accounts.google.com");
+      expect(authUrl.searchParams.get("access_type")).toBe("offline");
+      expect(authUrl.searchParams.get("prompt")).toBe("consent");
+      expect(authUrl.searchParams.get("scope")).toContain("gmail.readonly");
+      expect(authUrl.searchParams.get("redirect_uri")).toBe(
+        "http://localhost:3000/api/auth/google/callback",
+      );
+    } finally {
+      process.env.GOOGLE_CLIENT_ID = prevId;
+      process.env.GOOGLE_CLIENT_SECRET = prevSec;
+    }
+  });
+});

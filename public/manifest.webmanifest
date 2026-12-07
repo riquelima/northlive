@@ -1,0 +1,29 @@
+{
+  "name": "North Live — North Cleaning ATL",
+  "short_name": "North Live",
+  "description": "Painel ao vivo de operações, limpezas, pagamentos e alertas da North Cleaning ATL.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A2E3C",
+  "theme_color": "#0A2E3C",
+  "icons": [
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
