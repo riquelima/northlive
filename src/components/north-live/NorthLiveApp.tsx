@@ -110,6 +110,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   });
 
   const lastPollRef = useRef<number>(0);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
   const bootedForRef = useRef<string | null>(null);
   const seenAlertIdsRef = useRef<Set<string>>(new Set());
   const hasSeededAlertsRef = useRef(false);
@@ -500,11 +501,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       : "Gmail pendente";
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col">
-      {/* Centered mobile shell */}
-      <div className="w-full max-w-[520px] mx-auto flex-1 flex flex-col bg-[var(--nl-bg)] sm:shadow-2xl sm:border-x sm:border-[var(--nl-border)]">
-        {/* Sticky Deep Navy Brand Header */}
-        <header className="sticky top-0 z-30 bg-[#0A2E3C] text-white pt-[max(12px,env(safe-area-inset-top))] pb-3 shadow-md">
+    <div className="h-[100dvh] w-full overflow-hidden bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col">
+      {/* Native fixed mobile shell: header locked top, main scrolls inside, nav locked bottom */}
+      <div className="w-full max-w-[520px] mx-auto h-full flex flex-col bg-[var(--nl-bg)] sm:shadow-2xl sm:border-x sm:border-[var(--nl-border)] overflow-hidden">
+        {/* Fixed Deep Navy Brand Header */}
+        <header className="flex-none z-30 bg-[#0A2E3C] text-white pt-[max(12px,env(safe-area-inset-top))] pb-3 shadow-md">
           <div className="px-4">
             {/* Top row */}
             <div className="flex items-center justify-between gap-2">
@@ -595,7 +596,9 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     onClick={() => {
                       setSelectedDay(day.key);
                       setTab("agenda");
-                      if (tab !== "agenda") window.scrollTo({ top: 0, behavior: "smooth" });
+                      if (tab !== "agenda") {
+                        mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                      }
                     }}
                     className={`flex-none min-w-[78px] rounded-2xl px-3 py-2 text-left border nl-tap ${
                       active
@@ -629,7 +632,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         </header>
 
         {/* Main Scrollable Body */}
-        <main className="flex-1 px-4 pt-4 pb-[calc(92px+env(safe-area-inset-bottom,0px))] space-y-4">
+        <main
+          ref={mainScrollRef}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain nl-scroll-region px-4 pt-4 pb-6 space-y-4"
+        >
           {/* Live Real-Time In-App Notification Toasts */}
           {liveToasts.length > 0 ? (
             <div
@@ -797,10 +803,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
           ) : null}
         </main>
 
-        {/* iOS Frosted Bottom Tab Bar (pinned to viewport across all tabs) */}
+        {/* iOS Frosted Bottom Tab Bar (permanently locked at shell bottom) */}
         <nav
           aria-label="Seções"
-          className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[520px] z-40 bg-[var(--nl-surface)]/92 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
+          className="flex-none z-40 w-full bg-[var(--nl-surface)]/95 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
         >
           <div className="grid grid-cols-4">
             {(
@@ -819,7 +825,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   aria-current={active ? "page" : undefined}
                   onClick={() => {
                     setTab(id);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                   className={`relative min-h-[58px] py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold nl-tap-sm ${
                     active

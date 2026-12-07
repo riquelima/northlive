@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
+import { IosViewportLock } from "@/components/north-live/IosViewportLock";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -35,6 +36,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  minimumScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   themeColor: "#0A2E3C",
 };
@@ -46,7 +50,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className={poppins.variable}>
-      <body className="antialiased selection:bg-[#0EC0E0]/30">{children}</body>
+      <body className="antialiased selection:bg-[#0EC0E0]/30">
+        <IosViewportLock />
+        {children}
+      </body>
     </html>
   );
 }

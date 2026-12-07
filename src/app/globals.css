@@ -55,15 +55,33 @@ nav,
   -webkit-user-select: none;
 }
 
-html,
+html {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   padding: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  position: fixed;
+  inset: 0;
   background: var(--nl-bg);
   color: var(--nl-ink);
   font-family: var(--font-poppins), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-  overscroll-behavior-y: contain;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
   -webkit-font-smoothing: antialiased;
+}
+
+.nl-scroll-region {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 /* Native iPhone touch press spring */

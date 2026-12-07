@@ -53,7 +53,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
   }
 
   return (
-    <div className="min-h-[100dvh] flex flex-col justify-between bg-[#06212C] text-white px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
+    <div className="h-[100dvh] w-full overflow-y-auto overscroll-y-contain nl-scroll-region flex flex-col justify-between bg-[#06212C] text-white px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-[430px] mx-auto flex-1 flex flex-col justify-center py-6 nl-screen-enter">
         {/* Top brand card */}
         <div className="flex flex-col items-center text-center mb-7">
