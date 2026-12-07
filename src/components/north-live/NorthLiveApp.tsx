@@ -511,7 +511,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       : "Gmail pendente";
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col nl-screen-enter">
+    <div className="min-h-[100dvh] bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col">
       {/* Centered mobile shell */}
       <div className="w-full max-w-[520px] mx-auto flex-1 flex flex-col bg-[var(--nl-bg)] sm:shadow-2xl sm:border-x sm:border-[var(--nl-border)]">
         {/* Sticky Deep Navy Brand Header */}
@@ -640,7 +640,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         </header>
 
         {/* Main Scrollable Body */}
-        <main className="flex-1 px-4 pt-4 pb-28 space-y-4">
+        <main className="flex-1 px-4 pt-4 pb-[calc(92px+env(safe-area-inset-bottom,0px))] space-y-4">
           {/* Live Real-Time In-App Notification Toasts */}
           {liveToasts.length > 0 ? (
             <div
@@ -808,10 +808,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
           ) : null}
         </main>
 
-        {/* iOS Frosted Bottom Tab Bar */}
+        {/* iOS Frosted Bottom Tab Bar (pinned to viewport across all tabs) */}
         <nav
           aria-label="Seções"
-          className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] z-40 bg-[var(--nl-surface)]/90 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
+          className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[520px] z-40 bg-[var(--nl-surface)]/92 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
         >
           <div className="grid grid-cols-4">
             {(
