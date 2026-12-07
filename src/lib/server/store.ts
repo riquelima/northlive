@@ -91,6 +91,7 @@ async function supabaseFetch<T>(
   const res = await fetch(`${cfg.url}/rest/v1/${endpoint}`, {
     ...init,
     headers: buildSupabaseHeaders(cfg.key, init.headers),
+    signal: init.signal ?? AbortSignal.timeout(10_000),
     cache: "no-store",
   });
   if (!res.ok) {
@@ -126,38 +127,81 @@ async function writeDisk(payload: LocalDiskPayload): Promise<void> {
   await fs.rename(tmpFile, DATA_FILE);
 }
 
+async function readSupabaseStateRow(supa: {
+  url: string;
+  key: string;
+}): Promise<NorthLivePersistedState | null> {
+  const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+    supa,
+    "nl_state?id=eq.default&limit=1",
+  );
+  const row = rows?.[0];
+  if (!row) return null;
+  return {
+    gmailConnected: Boolean(row.gmail_connected),
+    gmailEmail: (row.gmail_email as string | null) ?? null,
+    lastSyncAt: row.last_sync_at ? Date.parse(String(row.last_sync_at)) : null,
+    lastFullSyncAt: row.last_full_sync_at
+      ? Date.parse(String(row.last_full_sync_at))
+      : null,
+    lastSyncStatus:
+      (row.last_sync_status as NorthLivePersistedState["lastSyncStatus"]) || "idle",
+    lastSyncError: (row.last_sync_error as string | null) ?? null,
+    messages: (row.messages as NorthLivePersistedState["messages"]) || {},
+    teams: (row.teams as NorthLivePersistedState["teams"]) || {},
+    recurring: Array.isArray(row.recurring)
+      ? (row.recurring as NorthLivePersistedState["recurring"])
+      : [...DEFAULT_RECURRING_RULES],
+    paidManual: (row.paid_manual as NorthLivePersistedState["paidManual"]) || {},
+    hiddenBookings:
+      (row.hidden_bookings as NorthLivePersistedState["hiddenBookings"]) || {},
+  };
+}
+
+async function writeSupabaseStateRow(
+  supa: { url: string; key: string },
+  finalState: NorthLivePersistedState,
+): Promise<void> {
+  await supabaseFetch(supa, "nl_state", {
+    method: "POST",
+    headers: {
+      Prefer: "resolution=merge-duplicates",
+    },
+    body: JSON.stringify({
+      id: "default",
+      gmail_connected: finalState.gmailConnected,
+      gmail_email: finalState.gmailEmail,
+      last_sync_at: finalState.lastSyncAt
+        ? new Date(finalState.lastSyncAt).toISOString()
+        : null,
+      last_full_sync_at: finalState.lastFullSyncAt
+        ? new Date(finalState.lastFullSyncAt).toISOString()
+        : null,
+      last_sync_status: finalState.lastSyncStatus,
+      last_sync_error: finalState.lastSyncError,
+      messages: finalState.messages,
+      teams: finalState.teams,
+      recurring: finalState.recurring,
+      paid_manual: finalState.paidManual,
+      hidden_bookings: finalState.hiddenBookings,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+}
+
 export async function loadState(): Promise<NorthLivePersistedState> {
   const supa = getSupabaseConfig();
   if (supa) {
-    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
-      supa,
-      "nl_state?id=eq.default&limit=1",
-    );
-    const row = rows?.[0];
-    if (!row) {
+    const existing = await readSupabaseStateRow(supa);
+    if (existing) return existing;
+
+    return enqueueLocked(async () => {
+      const doubleChecked = await readSupabaseStateRow(supa);
+      if (doubleChecked) return doubleChecked;
       const initial = createInitialState();
-      await saveState(() => initial);
+      await writeSupabaseStateRow(supa, initial);
       return initial;
-    }
-    return {
-      gmailConnected: Boolean(row.gmail_connected),
-      gmailEmail: (row.gmail_email as string | null) ?? null,
-      lastSyncAt: row.last_sync_at ? Date.parse(String(row.last_sync_at)) : null,
-      lastFullSyncAt: row.last_full_sync_at
-        ? Date.parse(String(row.last_full_sync_at))
-        : null,
-      lastSyncStatus:
-        (row.last_sync_status as NorthLivePersistedState["lastSyncStatus"]) || "idle",
-      lastSyncError: (row.last_sync_error as string | null) ?? null,
-      messages: (row.messages as NorthLivePersistedState["messages"]) || {},
-      teams: (row.teams as NorthLivePersistedState["teams"]) || {},
-      recurring: Array.isArray(row.recurring)
-        ? (row.recurring as NorthLivePersistedState["recurring"])
-        : [...DEFAULT_RECURRING_RULES],
-      paidManual: (row.paid_manual as NorthLivePersistedState["paidManual"]) || {},
-      hiddenBookings:
-        (row.hidden_bookings as NorthLivePersistedState["hiddenBookings"]) || {},
-    };
+    });
   }
 
   const disk = await readDisk();
@@ -168,7 +212,10 @@ export async function saveState(
   updater: (current: NorthLivePersistedState) => NorthLivePersistedState,
 ): Promise<NorthLivePersistedState> {
   return enqueueLocked(async () => {
-    const current = await loadState();
+    const supa = getSupabaseConfig();
+    const current = supa
+      ? ((await readSupabaseStateRow(supa)) ?? createInitialState())
+      : (await readDisk()).state;
     const updated = updater(current);
     const cutoff = Date.now() - 50 * 86_400_000;
     const prunedMessages: NorthLivePersistedState["messages"] = {};
@@ -182,33 +229,8 @@ export async function saveState(
       messages: prunedMessages,
     };
 
-    const supa = getSupabaseConfig();
     if (supa) {
-      await supabaseFetch(supa, "nl_state", {
-        method: "POST",
-        headers: {
-          Prefer: "resolution=merge-duplicates",
-        },
-        body: JSON.stringify({
-          id: "default",
-          gmail_connected: finalState.gmailConnected,
-          gmail_email: finalState.gmailEmail,
-          last_sync_at: finalState.lastSyncAt
-            ? new Date(finalState.lastSyncAt).toISOString()
-            : null,
-          last_full_sync_at: finalState.lastFullSyncAt
-            ? new Date(finalState.lastFullSyncAt).toISOString()
-            : null,
-          last_sync_status: finalState.lastSyncStatus,
-          last_sync_error: finalState.lastSyncError,
-          messages: finalState.messages,
-          teams: finalState.teams,
-          recurring: finalState.recurring,
-          paid_manual: finalState.paidManual,
-          hidden_bookings: finalState.hiddenBookings,
-          updated_at: new Date().toISOString(),
-        }),
-      });
+      await writeSupabaseStateRow(supa, finalState);
       emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
       return finalState;
     }

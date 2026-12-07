@@ -31,7 +31,12 @@ import { POST as exportEnvPost } from "@/app/api/auth/google/export-env/route";
 import { POST as tokenPost } from "@/app/api/auth/google/token/route";
 import { POST as pushSubscribePost } from "@/app/api/push/subscribe/route";
 import { isHttpsRequest } from "@/lib/server/origin";
-import { buildSupabaseHeaders, loadPushSubscriptions, saveOAuthTokens } from "@/lib/server/store";
+import {
+  buildSupabaseHeaders,
+  loadPushSubscriptions,
+  loadState,
+  saveOAuthTokens,
+} from "@/lib/server/store";
 
 describe("North Live API routes integration", () => {
   const dataFile = path.join(process.cwd(), ".data", "north-live.json");
@@ -278,5 +283,24 @@ describe("North Live API routes integration", () => {
     const legacyHeaders = buildSupabaseHeaders("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig");
     expect(legacyHeaders.apikey).toBe("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig");
     expect(legacyHeaders.Authorization).toBe("Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig");
+  });
+
+  it("seeds initial nl_state row on Supabase without deadlocking", async () => {
+    process.env.SUPABASE_URL = "https://example.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test_key";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("[]", { status: 200 }))
+      .mockResolvedValueOnce(new Response("[]", { status: 200 }))
+      .mockResolvedValueOnce(new Response("", { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const state = await loadState();
+      expect(state.gmailConnected).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
