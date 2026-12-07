@@ -39,6 +39,22 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+button,
+a,
+[role="tab"],
+nav,
+header {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+button,
+nav,
+[role="tab"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 html,
 body {
   margin: 0;
@@ -47,6 +63,229 @@ body {
   color: var(--nl-ink);
   font-family: var(--font-poppins), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
   overscroll-behavior-y: contain;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Native iPhone touch press spring */
+.nl-tap {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 160ms ease;
+  will-change: transform;
+}
+
+.nl-tap:active {
+  transform: scale(0.965);
+}
+
+.nl-tap-sm {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease,
+    color 150ms ease;
+}
+
+.nl-tap-sm:active {
+  transform: scale(0.91);
+}
+
+@keyframes nl-screen-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.nl-screen-enter {
+  animation: nl-screen-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nl-drawer-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.nl-drawer-open {
+  animation: nl-drawer-reveal 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nl-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.nl-toast-enter {
+  animation: nl-toast-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* iOS Bottom Sheet & Modal Transitions */
+@keyframes nl-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nl-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes nl-sheet-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nl-sheet-down {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+.nl-sheet-backdrop-in {
+  animation: nl-backdrop-in 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.nl-sheet-backdrop-out {
+  animation: nl-backdrop-out 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.nl-sheet-in {
+  animation: nl-sheet-up 340ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.nl-sheet-out {
+  animation: nl-sheet-down 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+/* 3-Second Stylish North Cleaning Launch Screen */
+@keyframes nl-splash-icon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translate3d(0, 12px, 0);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.05) translate3d(0, -2px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nl-splash-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes nl-splash-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nl-splash-halo {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes nl-splash-shimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+@keyframes nl-splash-progress {
+  0% {
+    transform: scaleX(0.06);
+  }
+  45% {
+    transform: scaleX(0.58);
+  }
+  82% {
+    transform: scaleX(0.9);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.nl-splash-icon-enter {
+  animation:
+    nl-splash-icon-pop 650ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    nl-splash-float 2.6s ease-in-out 650ms infinite;
+}
+
+.nl-splash-ring {
+  animation: nl-splash-ring-spin 6s linear infinite;
+}
+
+.nl-splash-halo {
+  animation: nl-splash-halo 2.4s ease-in-out infinite;
+}
+
+.nl-splash-shimmer {
+  animation: nl-splash-shimmer 1.8s cubic-bezier(0.22, 1, 0.36, 1) 250ms infinite;
+}
+
+.nl-splash-progress-bar {
+  transform-origin: left center;
+  animation: nl-splash-progress 2.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .tabular-nums {
@@ -78,7 +317,19 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nl-live-dot {
+  .nl-live-dot,
+  .nl-screen-enter,
+  .nl-drawer-open,
+  .nl-toast-enter,
+  .nl-sheet-backdrop-in,
+  .nl-sheet-backdrop-out,
+  .nl-sheet-in,
+  .nl-sheet-out,
+  .nl-splash-icon-enter,
+  .nl-splash-ring,
+  .nl-splash-halo,
+  .nl-splash-shimmer,
+  .nl-splash-progress-bar {
     animation: none !important;
   }
   *,

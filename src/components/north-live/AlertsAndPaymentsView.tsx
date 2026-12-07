@@ -134,7 +134,7 @@ export function AlertsAndPaymentsView({
           type="button"
           aria-pressed={selectedKind === "all"}
           onClick={() => setSelectedKind("all")}
-          className={`flex-none min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition ${
+          className={`flex-none min-h-[38px] px-3.5 rounded-full text-xs font-semibold border nl-tap ${
             selectedKind === "all"
               ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
               : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
@@ -153,7 +153,7 @@ export function AlertsAndPaymentsView({
               type="button"
               aria-pressed={active}
               onClick={() => setSelectedKind(active ? "all" : kind)}
-              className={`flex-none min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition whitespace-nowrap ${
+              className={`flex-none min-h-[38px] px-3.5 rounded-full text-xs font-semibold border nl-tap whitespace-nowrap ${
                 active
                   ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
                   : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"

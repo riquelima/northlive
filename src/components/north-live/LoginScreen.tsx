@@ -5,7 +5,7 @@ import { Lock, Mail, ShieldCheck, Users } from "lucide-react";
 import { BrandSparkleIcon } from "./BrandLogo";
 
 interface LoginScreenProps {
-  onSuccess: () => void;
+  onSuccess: (user: { email: string; role: "admin" | "team" }) => void;
   initialNotice?: string | null;
 }
 
@@ -29,12 +29,21 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
           password,
         }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        user?: { email: string; role: "admin" | "team" };
+      };
       if (!res.ok || !json.ok) {
         setError(json.error || "Não foi possível entrar.");
         return;
       }
-      onSuccess();
+      onSuccess(
+        json.user || {
+          email: mode === "admin" ? email.trim() : "equipe@northcleaningatl.com",
+          role: mode,
+        },
+      );
     } catch {
       setError("Erro de conexão. Tente novamente.");
     } finally {
@@ -44,7 +53,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
 
   return (
     <div className="min-h-[100dvh] flex flex-col justify-between bg-[#06212C] text-white px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
-      <div className="w-full max-w-[430px] mx-auto flex-1 flex flex-col justify-center py-6">
+      <div className="w-full max-w-[430px] mx-auto flex-1 flex flex-col justify-center py-6 nl-screen-enter">
         {/* Top brand card */}
         <div className="flex flex-col items-center text-center mb-7">
           <div className="mb-4 rounded-[22px] p-1.5 bg-[#0EC0E0]/15 border border-[#0EC0E0]/30 shadow-[0_12px_36px_rgba(14,192,224,0.2)]">
@@ -66,7 +75,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
                 setMode("admin");
                 setError(null);
               }}
-              className={`min-h-[44px] rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
+              className={`min-h-[44px] rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 nl-tap ${
                 mode === "admin"
                   ? "bg-[#0A7A92] text-white shadow"
                   : "text-[#B3C8D1] hover:text-white"
@@ -81,7 +90,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
                 setMode("team");
                 setError(null);
               }}
-              className={`min-h-[44px] rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
+              className={`min-h-[44px] rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 nl-tap ${
                 mode === "team"
                   ? "bg-[#0A7A92] text-white shadow"
                   : "text-[#B3C8D1] hover:text-white"
@@ -157,7 +166,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[50px] rounded-xl bg-[#0EC0E0] hover:bg-[#46D3EC] active:scale-[0.99] text-[#06212C] font-bold text-base shadow-lg shadow-[#0EC0E0]/25 transition disabled:opacity-60"
+              className="w-full min-h-[50px] rounded-xl bg-[#0EC0E0] hover:bg-[#46D3EC] text-[#06212C] font-bold text-base shadow-lg shadow-[#0EC0E0]/25 nl-tap disabled:opacity-60"
             >
               {loading
                 ? "Entrando…"

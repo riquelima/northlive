@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import type { PushClientCapabilities } from "@/lib/client/push-client";
+import { useAnimatedModal } from "@/lib/client/use-animated-modal";
 import { formatTime, relativeWhen } from "@/lib/north-live/time";
 import type { RecurringRule } from "@/lib/north-live/types";
 import { GoogleLogoIcon } from "./BrandLogo";
@@ -82,8 +83,9 @@ export function AdminGoogleModal({
   const [newCustomer, setNewCustomer] = useState("");
   const [newWd, setNewWd] = useState(1);
   const [newTime, setNewTime] = useState("09:00");
+  const { mounted, closing } = useAnimatedModal(open, onClose);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const isAdmin = role === "admin";
 
@@ -150,12 +152,25 @@ export function AdminGoogleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 ${
+        closing ? "nl-sheet-backdrop-out" : "nl-sheet-backdrop-in"
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-dlg-title"
     >
-      <div className="w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl bg-[var(--nl-surface)] border border-[var(--nl-border)] p-5 pb-[max(22px,env(safe-area-inset-bottom))] shadow-2xl max-h-[90dvh] flex flex-col">
+      <div
+        className={`w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl bg-[var(--nl-surface)] border border-[var(--nl-border)] p-5 pt-3 sm:pt-5 pb-[max(22px,env(safe-area-inset-bottom))] shadow-2xl max-h-[90dvh] flex flex-col ${
+          closing ? "nl-sheet-out" : "nl-sheet-in"
+        }`}
+      >
+        <div
+          aria-hidden="true"
+          className="w-10 h-1 rounded-full bg-[var(--nl-border)] mx-auto mb-3 sm:hidden"
+        />
         {/* Header */}
         <div className="flex items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2.5">
@@ -535,7 +550,7 @@ export function AdminGoogleModal({
           <button
             type="button"
             onClick={onLogout}
-            className="flex-1 min-h-[46px] rounded-xl border border-[#D93636]/30 bg-[#D93636]/10 text-[#D93636] font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+            className="flex-1 min-h-[46px] rounded-xl border border-[#D93636]/30 bg-[#D93636]/10 text-[#D93636] font-semibold text-sm inline-flex items-center justify-center gap-1.5 nl-tap"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
             Sair da conta
@@ -543,7 +558,7 @@ export function AdminGoogleModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[46px] px-5 rounded-xl bg-[var(--nl-surface-muted)] font-semibold text-sm"
+            className="min-h-[46px] px-5 rounded-xl bg-[var(--nl-surface-muted)] font-semibold text-sm nl-tap"
           >
             Fechar
           </button>

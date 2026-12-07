@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Users, X } from "lucide-react";
+import { useAnimatedModal } from "@/lib/client/use-animated-modal";
 import type { ScheduledBooking, StatusEvent } from "@/lib/north-live/types";
 
 interface TeamsModalProps {
@@ -35,6 +36,7 @@ export function TeamsModal({
   const [draft, setDraft] = useState<Record<string, string>>(teams);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const { mounted, closing } = useAnimatedModal(open, onClose);
 
   React.useEffect(() => {
     if (open) {
@@ -43,16 +45,29 @@ export function TeamsModal({
     }
   }, [open, teams]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 ${
+        closing ? "nl-sheet-backdrop-out" : "nl-sheet-backdrop-in"
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="teams-title"
     >
-      <div className="w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl bg-[var(--nl-surface)] border border-[var(--nl-border)] p-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl max-h-[88dvh] flex flex-col">
+      <div
+        className={`w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl bg-[var(--nl-surface)] border border-[var(--nl-border)] p-5 pt-3 sm:pt-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl max-h-[88dvh] flex flex-col ${
+          closing ? "nl-sheet-out" : "nl-sheet-in"
+        }`}
+      >
+        <div
+          aria-hidden="true"
+          className="w-10 h-1 rounded-full bg-[var(--nl-border)] mx-auto mb-3 sm:hidden"
+        />
         <div className="flex items-center justify-between gap-3 mb-2">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-xl bg-[#0A2E3C] text-[#0EC0E0] flex items-center justify-center">
@@ -129,14 +144,14 @@ export function TeamsModal({
                 setSaving(false);
               }
             }}
-            className="flex-1 min-h-[46px] rounded-xl bg-[#0A7A92] text-white font-bold text-sm active:scale-[0.98] disabled:opacity-60"
+            className="flex-1 min-h-[46px] rounded-xl bg-[#0A7A92] text-white font-bold text-sm nl-tap disabled:opacity-60"
           >
             {saving ? "Salvando…" : "Salvar Equipes"}
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[46px] px-4 rounded-xl bg-[var(--nl-surface-muted)] font-semibold text-sm"
+            className="min-h-[46px] px-4 rounded-xl bg-[var(--nl-surface-muted)] font-semibold text-sm nl-tap"
           >
             Fechar
           </button>

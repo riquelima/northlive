@@ -178,7 +178,7 @@ export function AgendaView({
                   )
                 }
                 style={{ borderLeftColor: tile.hex, borderColor: active ? tile.hex : undefined }}
-                className={`flex-none min-w-[92px] min-h-[56px] px-3 py-2 rounded-2xl border border-[var(--nl-border)] border-l-[5px] text-left transition active:scale-[0.98] ${
+                className={`flex-none min-w-[92px] min-h-[56px] px-3 py-2 rounded-2xl border border-[var(--nl-border)] border-l-[5px] text-left nl-tap ${
                   active
                     ? "bg-[var(--nl-surface-muted)] shadow-sm"
                     : "bg-[var(--nl-surface)]"
@@ -226,6 +226,7 @@ export function AgendaView({
       </div>
 
       {/* Cleaning Cards */}
+      <div key={selectedDay} className="nl-screen-enter">
       {!visibleRows.length ? (
         <div className="rounded-2xl border border-dashed border-[var(--nl-border)] bg-[var(--nl-surface)] p-8 text-center">
           <p className="text-sm font-medium text-[var(--nl-muted)]">
@@ -278,13 +279,13 @@ export function AgendaView({
               <div
                 key={o.k}
                 style={{ borderLeftColor: meta.hex }}
-                className="rounded-2xl border border-[var(--nl-border)] border-l-[6px] bg-[var(--nl-surface)] shadow-xs overflow-hidden transition"
+                className="rounded-2xl border border-[var(--nl-border)] border-l-[6px] bg-[var(--nl-surface)] shadow-xs overflow-hidden transition-all duration-200"
               >
                 <button
                   type="button"
                   aria-expanded={isExpanded}
                   onClick={() => setExpandedKey(isExpanded ? null : o.k)}
-                  className="w-full text-left p-3.5 active:bg-[var(--nl-surface-muted)] transition"
+                  className="w-full text-left p-3.5 active:bg-[var(--nl-surface-muted)]/70 nl-tap"
                 >
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="flex items-baseline gap-3 min-w-0">
@@ -369,7 +370,7 @@ export function AgendaView({
 
                 {/* Expanded Detail Drawer */}
                 {isExpanded ? (
-                  <div className="bg-[var(--nl-surface-muted)] border-t border-[var(--nl-border)] p-3.5 space-y-3.5 text-[13.5px]">
+                  <div className="nl-drawer-open bg-[var(--nl-surface-muted)] border-t border-[var(--nl-border)] p-3.5 space-y-3.5 text-[13.5px]">
                     <div className="grid grid-cols-1 gap-3">
                       {/* Cleaning Info */}
                       <div>
@@ -581,7 +582,7 @@ export function AgendaView({
                                 setBusyKey(null);
                               }
                             }}
-                            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium text-[#D93636]"
+                            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium text-[#D93636] nl-tap"
                           >
                             <EyeOff className="w-4 h-4" aria-hidden="true" />
                             Tirar da agenda
@@ -596,6 +597,7 @@ export function AgendaView({
           })}
         </div>
       )}
+      </div>
 
       {/* Removed / Unconfirmed Cleanings Section */}
       {goneRows.length > 0 ? (
@@ -633,7 +635,7 @@ export function AgendaView({
                           setBusyKey(null);
                         }
                       }}
-                      className="inline-flex items-center gap-1 min-h-[38px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)] text-[var(--nl-ink)] text-xs font-semibold"
+                      className="inline-flex items-center gap-1 min-h-[38px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)] text-[var(--nl-ink)] text-xs font-semibold nl-tap"
                     >
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       Voltar pra agenda

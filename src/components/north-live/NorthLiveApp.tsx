@@ -49,6 +49,7 @@ import { BrandSparkleIcon, GoogleLogoIcon } from "./BrandLogo";
 import { LoginScreen } from "./LoginScreen";
 import { NotificationPromptBanner } from "./NotificationPromptBanner";
 import { ReviewsView } from "./ReviewsView";
+import { SplashLaunchScreen } from "./SplashLaunchScreen";
 import { TeamsModal } from "./TeamsModal";
 
 type TabId = "agenda" | "alertas" | "pag" | "rev";
@@ -98,6 +99,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [teamsOpen, setTeamsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [splashActive, setSplashActive] = useState(false);
   const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
   const [liveToasts, setLiveToasts] = useState<LiveToastItem[]>([]);
   const [pushCaps, setPushCaps] = useState<PushClientCapabilities>({
@@ -475,11 +477,23 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     await fetch("/api/push/test", { method: "POST" });
   }
 
+  const handleSplashComplete = useCallback(() => {
+    setSplashActive(false);
+  }, []);
+
+  if (splashActive) {
+    return (
+      <SplashLaunchScreen durationMs={3000} onComplete={handleSplashComplete} />
+    );
+  }
+
   if (!session) {
     return (
       <LoginScreen
-        onSuccess={() => {
+        onSuccess={(user) => {
+          setSession(user);
           setLoading(true);
+          setSplashActive(true);
           void fetchLive(true);
         }}
       />
@@ -497,7 +511,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       : "Gmail pendente";
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col">
+    <div className="min-h-[100dvh] bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col nl-screen-enter">
       {/* Centered mobile shell */}
       <div className="w-full max-w-[520px] mx-auto flex-1 flex flex-col bg-[var(--nl-bg)] sm:shadow-2xl sm:border-x sm:border-[var(--nl-border)]">
         {/* Sticky Deep Navy Brand Header */}
@@ -538,7 +552,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   disabled={syncing}
                   onClick={() => void triggerSync(false)}
                   aria-label="Atualizar e-mails do Gmail"
-                  className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.97] transition disabled:opacity-60"
+                  className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 nl-tap disabled:opacity-60"
                 >
                   <RefreshCw
                     className={`w-3.5 h-3.5 text-[#0EC0E0] ${syncing ? "animate-spin" : ""}`}
@@ -551,7 +565,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   type="button"
                   onClick={() => setTeamsOpen(true)}
                   aria-label="Configurar equipes"
-                  className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.97] transition"
+                  className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 nl-tap"
                 >
                   <Users className="w-3.5 h-3.5 text-[#46D3EC]" aria-hidden="true" />
                   <span>Equipes</span>
@@ -561,7 +575,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   type="button"
                   onClick={() => setAdminOpen(true)}
                   aria-label="Conta e conexão Google"
-                  className="w-[42px] min-h-[42px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center active:scale-[0.97] transition relative"
+                  className="w-[42px] min-h-[42px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center nl-tap relative"
                 >
                   <Settings className="w-4 h-4 text-[#D7E5EA]" aria-hidden="true" />
                   {!gmailConnected && session.role === "admin" ? (
@@ -591,9 +605,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     aria-pressed={active}
                     onClick={() => {
                       setSelectedDay(day.key);
-                      if (tab !== "agenda") setTab("agenda");
+                      setTab("agenda");
+                      if (tab !== "agenda") window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
-                    className={`flex-none min-w-[78px] rounded-2xl px-3 py-2 text-left border transition active:scale-[0.97] ${
+                    className={`flex-none min-w-[78px] rounded-2xl px-3 py-2 text-left border nl-tap ${
                       active
                         ? "bg-white text-[#0A2E3C] border-white shadow-sm"
                         : "bg-white/10 text-white border-white/15 hover:bg-white/15"
@@ -637,7 +652,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                 <div
                   key={toast.id}
                   style={{ borderLeftColor: toast.color }}
-                  className="rounded-2xl bg-[#0A2E3C] text-white border border-[#0EC0E0]/40 border-l-[6px] p-3.5 shadow-xl flex items-start justify-between gap-2.5"
+                  className="nl-toast-enter rounded-2xl bg-[#0A2E3C] text-white border border-[#0EC0E0]/40 border-l-[6px] p-3.5 shadow-xl flex items-start justify-between gap-2.5"
                 >
                   <button
                     type="button"
@@ -729,7 +744,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
               <a
                 href="/api/auth/google"
-                className="w-full min-h-[48px] rounded-2xl bg-white hover:bg-[#F4FAFD] text-[#12222A] font-bold text-sm flex items-center justify-center gap-2.5 shadow-md active:scale-[0.98] transition"
+                className="w-full min-h-[48px] rounded-2xl bg-white hover:bg-[#F4FAFD] text-[#12222A] font-bold text-sm flex items-center justify-center gap-2.5 shadow-md nl-tap"
               >
                 <GoogleLogoIcon className="w-5 h-5" />
                 Logar com Google e Sincronizar
@@ -747,7 +762,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
               ))}
             </div>
           ) : data ? (
-            <>
+            <div key={tab} className="nl-screen-enter">
               {tab === "agenda" ? (
                 <AgendaView
                   selectedDay={selectedDay}
@@ -789,7 +804,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
               {tab === "rev" ? (
                 <ReviewsView alerts={data.AL} nowMs={nowMs} />
               ) : null}
-            </>
+            </div>
           ) : null}
         </main>
 
@@ -817,16 +832,22 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     setTab(id);
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
-                  className={`relative min-h-[58px] py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition ${
+                  className={`relative min-h-[58px] py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold nl-tap-sm ${
                     active
                       ? "text-[#0A7A92] dark:text-[#0EC0E0]"
                       : "text-[var(--nl-muted)]"
                   }`}
                 >
-                  {active ? (
-                    <span className="absolute top-0 left-1/4 right-1/4 h-[3px] rounded-b-full bg-[#0EC0E0]" />
-                  ) : null}
-                  <div className="relative">
+                  <span
+                    className={`absolute top-0 left-1/4 right-1/4 h-[3px] rounded-b-full bg-[#0EC0E0] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                      active ? "opacity-100 scale-x-100" : "opacity-0 scale-x-0"
+                    }`}
+                  />
+                  <div
+                    className={`relative transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      active ? "scale-110 -translate-y-0.5" : "scale-100"
+                    }`}
+                  >
                     <Icon className="w-5 h-5" aria-hidden="true" />
                     {badge > 0 ? (
                       <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#D93636] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
