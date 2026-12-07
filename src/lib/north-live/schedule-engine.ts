@@ -188,9 +188,14 @@ export function buildSchedule(
         }
       }
       const updated = upsertBooking({ ...carry, ...msg.bk }, false, msg.t);
-      if (updated && msg.bk.pr && msg.bk.pr.length > 0) {
-        updated.pr = msg.bk.pr;
-        delete updated.unas;
+      if (updated) {
+        if (msg.bk.pr && msg.bk.pr.length > 0) {
+          updated.pr = msg.bk.pr;
+          delete updated.unas;
+        } else if (/unassigned/i.test(msg.s)) {
+          updated.pr = [];
+          updated.unas = 1;
+        }
       }
     } else if (msg.k === "canc" && msg.bk) {
       const canceled = upsertBooking(msg.bk, true);

@@ -172,9 +172,11 @@ export function classifyBookingKoalaSubject(subject: string): {
   if (/money needs to be collected/i.test(s)) return { k: "money" };
   if (/\btip\b/i.test(s)) return { k: "tip" };
   if (/invoice/i.test(s)) return { k: "inv" };
+  if (/sync|signed up|sign up|upgrade plan/i.test(s)) return { k: "sys" };
   if ((m = /review for booking #(\d+)/i.exec(s))) {
     return { k: "rev", bid: m[1] };
   }
+  if (/new review/i.test(s)) return { k: "rev" };
   if (/poor rating|rating dropped/i.test(s)) return { k: "low" };
   if (/accepted a booking/i.test(s)) return { k: "acc" };
   if ((m = /checklist was completed for booking #(\d+)/i.exec(s))) {
@@ -182,7 +184,6 @@ export function classifyBookingKoalaSubject(subject: string): {
   }
   if (/lead/i.test(s)) return { k: "lead" };
   if (/deactivate/i.test(s)) return { k: "deact" };
-  if (/sync|signed up|sign up|upgrade plan/i.test(s)) return { k: "sys" };
   if (/payment|charge|refund|paid/i.test(s)) return { k: "pay" };
   return { k: "other" };
 }
