@@ -3,9 +3,7 @@
 import React, { useState } from "react";
 import {
   BellRing,
-  Check,
   CheckCircle2,
-  Copy,
   LogOut,
   Plus,
   RefreshCw,
@@ -28,15 +26,11 @@ interface AdminGoogleModalProps {
   gmailConnected: boolean;
   gmailEmail: string | null;
   lastSyncAt: number | null;
-  oauthConfigured: boolean;
-  oauthRedirectUri: string;
-  storageMode: "supabase" | "local";
   recurring: RecurringRule[];
   pushCaps: PushClientCapabilities;
   onEnablePush: () => Promise<{ ok: boolean; error?: string }>;
   onTestPush: () => Promise<void>;
   onTriggerFullSync: () => Promise<void>;
-  onSaveRefreshToken: (token: string) => Promise<void>;
   onDisconnectGmail: () => Promise<void>;
   onSaveRecurring: (items: RecurringRule[]) => Promise<void>;
   onLogout: () => Promise<void>;
@@ -60,23 +54,15 @@ export function AdminGoogleModal({
   gmailConnected,
   gmailEmail,
   lastSyncAt,
-  oauthConfigured,
-  oauthRedirectUri,
-  storageMode,
   recurring,
   pushCaps,
   onEnablePush,
   onTestPush,
   onTriggerFullSync,
-  onSaveRefreshToken,
   onDisconnectGmail,
   onSaveRecurring,
   onLogout,
 }: AdminGoogleModalProps) {
-  const [copiedUri, setCopiedUri] = useState(false);
-  const [copiedEnvToken, setCopiedEnvToken] = useState(false);
-  const [showTokenInput, setShowTokenInput] = useState(false);
-  const [manualToken, setManualToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -88,37 +74,6 @@ export function AdminGoogleModal({
   if (!mounted) return null;
 
   const isAdmin = role === "admin";
-
-  async function handleCopyRedirect() {
-    try {
-      await navigator.clipboard.writeText(oauthRedirectUri);
-      setCopiedUri(true);
-      setTimeout(() => setCopiedUri(false), 2000);
-    } catch {
-      /* clipboard blocked */
-    }
-  }
-
-  async function handleCopyRefreshEnv() {
-    setBusy(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/auth/google/export-env", { method: "POST" });
-      const json = (await res.json()) as { envSnippet?: string; error?: string };
-      if (!res.ok || !json.envSnippet) {
-        setFeedback(json.error || "Não foi possível obter o Refresh Token.");
-        return;
-      }
-      await navigator.clipboard.writeText(json.envSnippet);
-      setCopiedEnvToken(true);
-      setFeedback("GOOGLE_REFRESH_TOKEN copiado para colar no .env ou na Vercel!");
-      setTimeout(() => setCopiedEnvToken(false), 2500);
-    } catch {
-      setFeedback("Erro ao copiar token.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function handleAddRecurring() {
     const cu = newCustomer.trim();
@@ -276,93 +231,6 @@ export function AdminGoogleModal({
                       className="min-h-[44px] px-3 rounded-xl bg-white/10 text-[#FFB4AB] font-semibold text-xs"
                     >
                       Desconectar
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-
-              {/* Redirect URI & Optional Direct Refresh Token */}
-              <div className="pt-2 border-t border-white/10 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-[#B3C8D1]">
-                  <span>Redirect URI OAuth:</span>
-                  <button
-                    type="button"
-                    onClick={handleCopyRedirect}
-                    className="inline-flex items-center gap-1 text-[#46D3EC] font-semibold"
-                  >
-                    {copiedUri ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    {copiedUri ? "Copiada" : "Copiar URI"}
-                  </button>
-                </div>
-                <code className="block text-[11px] bg-[#06212C] rounded-lg px-2.5 py-1.5 text-[#D7E5EA] break-all">
-                  {oauthRedirectUri}
-                </code>
-                <p className="text-[11px] text-[#B3C8D1]">
-                  Armazenamento:{" "}
-                  <b className="text-white">
-                    {storageMode === "supabase"
-                      ? "Supabase Compartilhado (ativo em todas as instâncias)"
-                      : "Local (.data/north-live.json — configure Supabase para compartilhar com a Vercel)"}
-                  </b>
-                </p>
-                {gmailConnected ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleCopyRefreshEnv}
-                    className="w-full min-h-[40px] rounded-xl bg-[#0EC0E0]/15 border border-[#0EC0E0]/35 text-[#46D3EC] font-semibold text-xs inline-flex items-center justify-center gap-1.5"
-                  >
-                    {copiedEnvToken ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedEnvToken
-                      ? "GOOGLE_REFRESH_TOKEN copiado!"
-                      : "Copiar GOOGLE_REFRESH_TOKEN (p/ Vercel & localhost)"}
-                  </button>
-                ) : null}
-                {!oauthConfigured ? (
-                  <p className="text-[11px] text-[#FFB4AB]">
-                    Aviso: defina GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET no servidor.
-                  </p>
-                ) : null}
-
-                <button
-                  type="button"
-                  onClick={() => setShowTokenInput((v) => !v)}
-                  className="text-xs font-semibold text-[#46D3EC] underline underline-offset-2 pt-1"
-                >
-                  {showTokenInput
-                    ? "Ocultar campo de Refresh Token"
-                    : "Já tenho o Refresh Token (colar direto)"}
-                </button>
-
-                {showTokenInput ? (
-                  <div className="space-y-2 pt-1">
-                    <input
-                      type="password"
-                      value={manualToken}
-                      onChange={(e) => setManualToken(e.target.value)}
-                      placeholder="1//0g..."
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#06212C] border border-[#1D6480] text-white text-base"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy || !manualToken.trim()}
-                      onClick={async () => {
-                        setBusy(true);
-                        setFeedback(null);
-                        try {
-                          await onSaveRefreshToken(manualToken);
-                          setManualToken("");
-                          setShowTokenInput(false);
-                          setFeedback("Token validado e e-mails sincronizados!");
-                        } catch (e) {
-                          setFeedback(e instanceof Error ? e.message : "Token inválido.");
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                      className="w-full min-h-[44px] rounded-xl bg-[#0EC0E0] text-[#06212C] font-bold text-sm disabled:opacity-50"
-                    >
-                      Validar Token e Subir Dados
                     </button>
                   </div>
                 ) : null}

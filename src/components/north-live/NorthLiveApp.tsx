@@ -434,17 +434,6 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     await fetchLive(false);
   }
 
-  async function handleSaveRefreshToken(refreshToken: string) {
-    const res = await fetch("/api/auth/google/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    });
-    const json = (await res.json()) as { error?: string };
-    if (!res.ok) throw new Error(json.error || "Token inválido");
-    await fetchLive(false);
-  }
-
   async function handleDisconnectGmail() {
     await fetch("/api/auth/google/disconnect", { method: "POST" });
     await fetchLive(false);
@@ -882,15 +871,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             gmailConnected={gmailConnected}
             gmailEmail={data.gmailEmail}
             lastSyncAt={data.lastSyncAt}
-            oauthConfigured={data.oauthConfigured}
-            oauthRedirectUri={data.oauthRedirectUri}
-            storageMode={data.storageMode}
             recurring={data.recurring}
             pushCaps={pushCaps}
             onEnablePush={handleEnablePush}
             onTestPush={handleTestPush}
             onTriggerFullSync={() => triggerSync(true)}
-            onSaveRefreshToken={handleSaveRefreshToken}
             onDisconnectGmail={handleDisconnectGmail}
             onSaveRecurring={handleSaveRecurring}
             onLogout={handleLogout}
