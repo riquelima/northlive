@@ -31,7 +31,7 @@ import { POST as exportEnvPost } from "@/app/api/auth/google/export-env/route";
 import { POST as tokenPost } from "@/app/api/auth/google/token/route";
 import { POST as pushSubscribePost } from "@/app/api/push/subscribe/route";
 import { isHttpsRequest } from "@/lib/server/origin";
-import { loadPushSubscriptions, saveOAuthTokens } from "@/lib/server/store";
+import { buildSupabaseHeaders, loadPushSubscriptions, saveOAuthTokens } from "@/lib/server/store";
 
 describe("North Live API routes integration", () => {
   const dataFile = path.join(process.cwd(), ".data", "north-live.json");
@@ -268,5 +268,15 @@ describe("North Live API routes integration", () => {
     expect(saved[0]?.userEmail).toBe("northcleaningatl@gmail.com");
 
     await fs.rm(dataFile, { force: true });
+  });
+
+  it("builds Supabase REST headers properly for both sb_secret_ and legacy service_role JWTs", () => {
+    const modernHeaders = buildSupabaseHeaders("sb_secret_4H8sKexample123");
+    expect(modernHeaders.apikey).toBe("sb_secret_4H8sKexample123");
+    expect(modernHeaders.Authorization).toBeUndefined();
+
+    const legacyHeaders = buildSupabaseHeaders("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig");
+    expect(legacyHeaders.apikey).toBe("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig");
+    expect(legacyHeaders.Authorization).toBe("Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig");
   });
 });

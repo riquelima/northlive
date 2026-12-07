@@ -63,6 +63,26 @@ function getSupabaseConfig(): { url: string; key: string } | null {
   return { url: url.replace(/\/+$/, ""), key };
 }
 
+export function buildSupabaseHeaders(
+  key: string,
+  extraHeaders?: HeadersInit,
+): Record<string, string> {
+  const isLegacyJwt = key.startsWith("eyJ");
+  const normalizedExtra =
+    extraHeaders instanceof Headers
+      ? Object.fromEntries(extraHeaders.entries())
+      : Array.isArray(extraHeaders)
+        ? Object.fromEntries(extraHeaders)
+        : (extraHeaders as Record<string, string> | undefined);
+
+  return {
+    apikey: key,
+    ...(isLegacyJwt ? { Authorization: `Bearer ${key}` } : {}),
+    "Content-Type": "application/json",
+    ...(normalizedExtra || {}),
+  };
+}
+
 async function supabaseFetch<T>(
   cfg: { url: string; key: string },
   endpoint: string,
@@ -70,12 +90,7 @@ async function supabaseFetch<T>(
 ): Promise<T> {
   const res = await fetch(`${cfg.url}/rest/v1/${endpoint}`, {
     ...init,
-    headers: {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
+    headers: buildSupabaseHeaders(cfg.key, init.headers),
     cache: "no-store",
   });
   if (!res.ok) {
