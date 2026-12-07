@@ -70,13 +70,16 @@ export function extractGmailMessageContent(
     ? Number(resource.internalDate)
     : undefined;
 
+  const plain = bodies.plain.join("\n").trim();
+  const html = bodies.html.join("\n").trim();
+
   return {
     id: resource.id,
     subject: getHeader("Subject"),
     from: getHeader("From"),
     internalDateMs:
       internalMs && Number.isFinite(internalMs) ? internalMs : undefined,
-    plainBody: bodies.plain.join("\n").trim() || resource.snippet || "",
-    htmlBody: bodies.html.join("\n").trim() || null,
+    plainBody: plain || (!html ? resource.snippet || "" : ""),
+    htmlBody: html || null,
   };
 }

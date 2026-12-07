@@ -83,6 +83,7 @@ export interface ParsedMessage {
   next?: string;
   bk?: ParsedBooking;
   full?: number;
+  pv?: number;
 }
 
 export interface ScheduledBooking {

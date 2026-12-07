@@ -130,4 +130,26 @@ describe("server auth and mime helpers", () => {
     const expired = createOAuthStateToken("northcleaningatl@gmail.com", "test-secret-key", -10);
     expect(verifyOAuthStateToken(expired, "test-secret-key")).toBeNull();
   });
+
+  it("does not fall back to truncated snippet as plainBody when htmlBody is present", () => {
+    const html = "<div>Date</div><div>12/07/2026 09:00 AM</div>";
+    const encodedHtml = Buffer.from(html, "utf8")
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/g, "");
+
+    const parsed = extractGmailMessageContent({
+      id: "html_only_msg",
+      snippet: "Short truncated snippet...",
+      payload: {
+        mimeType: "text/html",
+        headers: [{ name: "Subject", value: "A booking is coming up soon!" }],
+        body: { data: encodedHtml },
+      },
+    });
+
+    expect(parsed.plainBody).toBe("");
+    expect(parsed.htmlBody).toBe(html);
+  });
 });

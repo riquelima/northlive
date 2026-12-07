@@ -1,6 +1,10 @@
-import { STATUS_EVENT_KINDS, parseMessage } from "@/lib/north-live/email-parser";
+import {
+  PARSER_VERSION,
+  STATUS_EVENT_KINDS,
+  parseMessage,
+} from "@/lib/north-live/email-parser";
 import { buildSchedule } from "@/lib/north-live/schedule-engine";
-import { addDays, etParts, gmailQueryDate, type ETDateParts } from "@/lib/north-live/time";
+import { addDays, etParts, gmailQueryDate } from "@/lib/north-live/time";
 import type { ParsedMessage } from "@/lib/north-live/types";
 import { extractGmailMessageContent, type GmailApiMessageResource } from "./gmail-mime";
 import {
@@ -24,13 +28,6 @@ const GMAIL_SCOPES = [
 
 const BASE_QUERY =
   '(from:contact@northcleaningatl.com OR from:bookingkoala.com) "Hi North Cleaning ATL"';
-const SUB_QUERIES = [
-  'subject:"On the Way"',
-  'subject:"clocked in"',
-  'subject:"clocked out"',
-  'subject:"coming up soon"',
-  '-subject:"On the Way" -subject:clocked -subject:"coming up soon"',
-] as const;
 
 const PAYMENT_QUERY =
   '(from:aninha_448@hotmail.com OR from:venmo@venmo.com OR from:squareup.com OR from:square.com) subject:("payment received from" OR "paid you" OR "to your Venmo account" OR "Square has sent you" OR "refund for")';
@@ -268,10 +265,45 @@ async function getValidAccessToken(): Promise<{
   return { accessToken: json.access_token, email };
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isGmailRateLimit(status: number, body: string): boolean {
+  if (status === 429) return true;
+  if (status !== 403) return false;
+  return /quota|rateLimitExceeded|userRateLimitExceeded|Total Query Cost/i.test(body);
+}
+
+async function gmailFetchJson<T>(
+  url: string,
+  accessToken: string,
+  label: string,
+): Promise<T> {
+  const maxAttempts = 4;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    if (res.ok) {
+      return (await res.json()) as T;
+    }
+
+    const errText = await res.text();
+    if (attempt < maxAttempts && isGmailRateLimit(res.status, errText)) {
+      const waitMs = 2200 * attempt + Math.floor(Math.random() * 500);
+      await sleep(waitMs);
+      continue;
+    }
+    throw new Error(`Gmail API ${label} (${res.status}): ${errText.slice(0, 180)}`);
+  }
+  throw new Error(`Gmail API ${label}: limite de tentativas atingido.`);
+}
+
 async function runPool<T>(
   items: T[],
   concurrency: number,
   worker: (item: T) => Promise<void>,
+  paceMs = 0,
 ): Promise<void> {
   let index = 0;
   await Promise.all(
@@ -279,6 +311,7 @@ async function runPool<T>(
       while (index < items.length) {
         const item = items[index++];
         await worker(item);
+        if (paceMs > 0) await sleep(paceMs);
       }
     }),
   );
@@ -288,20 +321,29 @@ async function gmailListMessageIds(
   accessToken: string,
   query: string,
 ): Promise<string[]> {
-  const url = new URL("https://gmail.googleapis.com/gmail/v1/users/me/messages");
-  url.searchParams.set("q", query);
-  url.searchParams.set("maxResults", "50");
+  const ids: string[] = [];
+  let pageToken: string | undefined;
 
-  const res = await fetch(url.toString(), {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gmail API list (${res.status}): ${errText.slice(0, 180)}`);
+  for (let page = 0; page < 4; page++) {
+    const url = new URL("https://gmail.googleapis.com/gmail/v1/users/me/messages");
+    url.searchParams.set("q", query);
+    url.searchParams.set("maxResults", "500");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+    const json = await gmailFetchJson<{
+      messages?: Array<{ id: string }>;
+      nextPageToken?: string;
+    }>(url.toString(), accessToken, "list");
+
+    for (const m of json.messages || []) {
+      ids.push(m.id);
+    }
+    if (!json.nextPageToken) break;
+    pageToken = json.nextPageToken;
+    await sleep(150);
   }
-  const json = (await res.json()) as { messages?: Array<{ id: string }> };
-  return (json.messages || []).map((m) => m.id);
+
+  return ids;
 }
 
 async function gmailGetMessageFull(
@@ -309,59 +351,36 @@ async function gmailGetMessageFull(
   id: string,
 ): Promise<GmailApiMessageResource> {
   const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gmail API get (${res.status}): ${errText.slice(0, 180)}`);
-  }
-  return (await res.json()) as GmailApiMessageResource;
-}
-
-function buildDayQueries(day: ETDateParts): string[] {
-  const after = gmailQueryDate(day);
-  const before = gmailQueryDate(addDays(day, 1));
-  return [
-    ...SUB_QUERIES.map((sub) => `${BASE_QUERY} ${sub} after:${after} before:${before}`),
-    `${PAYMENT_QUERY} after:${after} before:${before}`,
-  ];
+  return gmailFetchJson<GmailApiMessageResource>(url, accessToken, "get");
 }
 
 function buildSyncQueries(full: boolean, nowMs: number): string[] {
   const today = etParts(nowMs);
   if (!full) {
-    return [...buildDayQueries(today), ...buildDayQueries(addDays(today, -1))];
+    const afterRecent = gmailQueryDate(addDays(today, -2));
+    return [
+      `${BASE_QUERY} after:${afterRecent}`,
+      `${PAYMENT_QUERY} after:${afterRecent}`,
+    ];
   }
 
-  const queries = [...buildDayQueries(today), ...buildDayQueries(addDays(today, -1))];
-  for (let i = 2; i <= 7; i++) {
-    const d = addDays(today, -i);
-    const after = gmailQueryDate(d);
-    const before = gmailQueryDate(addDays(d, 1));
-    queries.push(
-      `${BASE_QUERY} ${SUB_QUERIES[4]} after:${after} before:${before}`,
-      `${PAYMENT_QUERY} after:${after} before:${before}`,
-    );
-  }
-
-  for (const [startAgo, endAgo] of [
-    [60, 45],
-    [45, 30],
-    [30, 20],
-    [20, 14],
-    [14, 8],
-  ] as const) {
-    queries.push(
-      `${BASE_QUERY} subject:("new booking" OR modified OR unassigned OR canceled OR cancelled OR postponed) after:${gmailQueryDate(addDays(today, -startAgo))} before:${gmailQueryDate(addDays(today, -endAgo))}`,
-    );
-  }
-
-  return queries;
+  const afterWeek = gmailQueryDate(addDays(today, -7));
+  const after60 = gmailQueryDate(addDays(today, -60));
+  return [
+    `${BASE_QUERY} after:${afterWeek}`,
+    `${PAYMENT_QUERY} after:${afterWeek}`,
+    `${BASE_QUERY} subject:("new booking" OR modified OR unassigned OR canceled OR cancelled OR postponed) after:${after60} before:${afterWeek}`,
+  ];
 }
 
 let activeSyncPromise: Promise<{ synced: number; email: string | null }> | null = null;
+let lastSyncFailureAt = 0;
+
+export function shouldSkipAutoPoll(lastSyncAt: number | null, nowMs = Date.now()): boolean {
+  if (lastSyncFailureAt && nowMs - lastSyncFailureAt < 60_000) return true;
+  if (lastSyncAt && nowMs - lastSyncAt < 45_000) return true;
+  return false;
+}
 
 export async function syncGmail(options: { full?: boolean } = {}): Promise<{
   synced: number;
@@ -390,27 +409,38 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
       const queries = buildSyncQueries(Boolean(options.full), Date.now());
 
       const uniqueIds = new Set<string>();
-      await runPool(queries, 4, async (q) => {
+      for (const q of queries) {
         const ids = await gmailListMessageIds(auth.accessToken, q);
         for (const id of ids) uniqueIds.add(id);
+        if (queries.length > 1) await sleep(120);
+      }
+
+      const missingIds = [...uniqueIds].filter((id) => {
+        const existing = messagesMap[id];
+        if (!existing) return true;
+        if (existing.k === "notice") return false;
+        return !existing.full || (existing.pv ?? 1) < PARSER_VERSION;
       });
 
-      const missingIds = [...uniqueIds].filter(
-        (id) => !messagesMap[id] || !messagesMap[id].full,
-      );
-
+      const nowAtFetch = Date.now();
       let newlyParsed = 0;
       const newlyIngested: ParsedMessage[] = [];
-      // Fetch metadata/bodies for unseen messages, prioritizing non-status and missing booking details
-      await runPool(missingIds, 6, async (id) => {
-        const wasKnown = Boolean(messagesMap[id]);
-        const raw = await gmailGetMessageFull(auth.accessToken, id);
-        const extracted = extractGmailMessageContent(raw);
-        const parsed = parseMessage(extracted);
-        messagesMap[id] = parsed;
-        if (!wasKnown) newlyIngested.push(parsed);
-        newlyParsed++;
-      });
+      await runPool(
+        missingIds,
+        2,
+        async (id) => {
+          const wasKnown = Boolean(messagesMap[id]);
+          const raw = await gmailGetMessageFull(auth.accessToken, id);
+          const extracted = extractGmailMessageContent(raw);
+          const parsed = parseMessage(extracted);
+          messagesMap[id] = parsed;
+          if (!wasKnown && nowAtFetch - parsed.t < 12 * 3_600_000) {
+            newlyIngested.push(parsed);
+          }
+          newlyParsed++;
+        },
+        80,
+      );
 
       // Ensure any status-only messages with unknown bookings still have full details
       const rebuilt = buildSchedule(messagesMap, currentState.recurring, Date.now());
@@ -418,20 +448,27 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
       const extraStatusIds = Object.values(messagesMap)
         .filter(
           (m) =>
-            !m.full &&
+            m.k !== "notice" &&
+            (!m.full || (m.pv ?? 1) < PARSER_VERSION) &&
             STATUS_EVENT_KINDS.has(m.k) &&
             m.bid &&
             !knownIds.has(m.bid),
         )
         .map((m) => m.id);
 
-      await runPool(extraStatusIds, 4, async (id) => {
-        const raw = await gmailGetMessageFull(auth.accessToken, id);
-        messagesMap[id] = parseMessage(extractGmailMessageContent(raw));
-        newlyParsed++;
-      });
+      await runPool(
+        extraStatusIds,
+        2,
+        async (id) => {
+          const raw = await gmailGetMessageFull(auth.accessToken, id);
+          messagesMap[id] = parseMessage(extractGmailMessageContent(raw));
+          newlyParsed++;
+        },
+        80,
+      );
 
       const now = Date.now();
+      lastSyncFailureAt = 0;
       await saveState((cur) => ({
         ...cur,
         gmailConnected: true,
@@ -457,6 +494,7 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
 
       return { synced: newlyParsed, email: auth.email };
     } catch (err) {
+      lastSyncFailureAt = Date.now();
       const msg = err instanceof Error ? err.message : "Erro desconhecido no Gmail.";
       await saveState((cur) => ({
         ...cur,

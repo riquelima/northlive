@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { syncGmail } from "@/lib/server/gmail-sync";
-import { loadOAuthTokens } from "@/lib/server/store";
+import { shouldSkipAutoPoll, syncGmail } from "@/lib/server/gmail-sync";
+import { loadOAuthTokens, loadState } from "@/lib/server/store";
 
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
@@ -13,8 +13,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: true, skipped: "gmail_not_connected" });
   }
 
+  const state = await loadState();
+  if (shouldSkipAutoPoll(state.lastSyncAt)) {
+    return NextResponse.json({ ok: true, skipped: "recent_sync" });
+  }
+
   try {
-    const res = await syncGmail({ full: false });
+    const needsFull = !state.lastFullSyncAt;
+    const res = await syncGmail({ full: needsFull });
     return NextResponse.json({ ok: true, ...res });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "sync_failed";

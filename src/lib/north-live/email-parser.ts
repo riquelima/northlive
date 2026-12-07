@@ -1,6 +1,8 @@
 import { fallbackTimestampFromGmailId, formatTime, shortDate, toMinutes } from "./time";
 import type { MessageKind, ParsedBooking, ParsedMessage, RawEmailInput } from "./types";
 
+export const PARSER_VERSION = 2;
+
 export const STATUS_EVENT_KINDS = new Set<MessageKind>([
   "otw",
   "noOtw",
@@ -13,6 +15,7 @@ const BOOKING_LABELS = [
   "Booking Id",
   "Customer Name",
   "Customer Phone",
+  "Customer Email",
   "Date",
   "Location",
   "Apt",
@@ -31,12 +34,18 @@ const BOOKING_LABELS = [
   "Payment Method",
   "Card Last 4 Digits",
   "Service Total",
+  "Frequency Discount",
+  "Coupon Discount",
   "Adjusted Amount",
   "Convenience fee",
   "Discounted Total",
   "TOTAL",
+  "STEP 7",
+  "Special Instructions",
   "Additional Information",
   "To view",
+  "Go To Dashboard",
+  "Go To Booking",
   "Thanks for using",
 ] as const;
 
@@ -261,6 +270,7 @@ export function parseMessage(input: RawEmailInput): ParsedMessage {
       amt: payClass.amt,
       d: payClass.src,
       full: 1,
+      pv: PARSER_VERSION,
     };
   }
 
@@ -270,15 +280,16 @@ export function parseMessage(input: RawEmailInput): ParsedMessage {
     t: timestamp,
     k: cls.k,
     s: String(input.subject || "").slice(0, 160),
+    pv: PARSER_VERSION,
   };
   if (cls.who) result.who = cls.who;
   if (cls.bid) result.bid = cls.bid;
 
   const rawBody =
-    input.plainBody && input.plainBody.trim().length > 0
-      ? input.plainBody
-      : input.htmlBody
-        ? htmlToPlainText(input.htmlBody)
+    input.htmlBody && input.htmlBody.trim().length > 0
+      ? htmlToPlainText(input.htmlBody)
+      : input.plainBody && input.plainBody.trim().length > 0
+        ? input.plainBody
         : null;
 
   if (rawBody == null) {
@@ -292,7 +303,10 @@ export function parseMessage(input: RawEmailInput): ParsedMessage {
       flatText,
     ) || [])[1] || "";
 
-  if (cls.k === "mod" && /Booking Modifications/.test(flatText)) {
+  if (
+    cls.k === "mod" &&
+    (/Booking Modifications/.test(flatText) || /(?:^|\n)Id\s*\|/i.test(rawBody))
+  ) {
     const table = parseTableRows(rawBody);
     const bid = (table["Id"] || [])[0] || cls.bid;
     const dm = DATE_TIME_RX.exec((table["Date"] || [])[0] || "");

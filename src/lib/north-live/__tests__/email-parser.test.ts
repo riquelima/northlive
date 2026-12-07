@@ -167,4 +167,77 @@ To view this booking click here
     expect(rev.d).toBe("Amazing deep clean!");
     expect(rev.bk).toBeUndefined();
   });
+
+  it("prefers full htmlBody over short snippet and parses real Booking Koala reminder and modification HTML", () => {
+    const remHtml = `
+      <div>Hi North Cleaning ATL, Reminder mail for booking on Monday, 12/07/2026 09:00 AM.</div>
+      <div>Booking Details</div>
+      <div>Booking Summary</div>
+      <div><div>Booking Id</div><div>1049</div></div>
+      <div><div>Customer Name</div><div>Jennifer Payne</div></div>
+      <div><div>Customer Phone</div><div>678-270-0398</div></div>
+      <div><div>Date</div><div>12/07/2026 09:00 AM</div></div>
+      <div><div>Location</div><div>3864 Hickory Rd, Canton, GA 30115, EUA</div></div>
+      <div><div>Service</div><div>Standard</div></div>
+      <div><div>Frequency</div><div>Biweekly (10% OFF)</div></div>
+      <div><div>Professional(s)</div><div>Paula Moreira</div></div>
+      <div><div>Payment Method</div><div>Zelle or Venmo</div></div>
+      <div><div>TOTAL</div><div>$220.00</div></div>
+      <div>To view the complete details of this booking please go here</div>
+    `;
+
+    const rem = parseMessage({
+      id: "1a24bbc8a9fa6644",
+      subject: "A booking is coming up soon!",
+      internalDateMs: Date.UTC(2026, 11, 6, 14, 22),
+      plainBody: "Hi North Cleaning ATL, Booking Id 1049 Customer Name Jennifer Payne Customer Phone 678-270-0398 Date 12/07/2026",
+      htmlBody: remHtml,
+    });
+
+    expect(rem.k).toBe("rem");
+    expect(rem.pv).toBe(2);
+    expect(rem.bk).toMatchObject({
+      id: "1049",
+      cu: "Jennifer Payne",
+      ph: "678-270-0398",
+      day: "12/07/2026",
+      st: 540,
+      ad: "3864 Hickory Rd, Canton, GA 30115, EUA",
+      sv: "Standard",
+      fq: "Biweekly (10% OFF)",
+      pr: ["Paula Moreira"],
+      to: "$220.00",
+      pm: "Zelle or Venmo",
+    });
+
+    const modHtml = `
+      <p>Hi North Cleaning ATL, A Booking has been modified.</p>
+      <table>
+        <tr><td>Id</td><td>3939</td></tr>
+        <tr><td>Date</td><td>Friday, 12/11/2026 12:00 PM</td></tr>
+        <tr><td>Customer Name</td><td>Guadalupe Zamudio</td></tr>
+        <tr><td>Booking Address</td><td>1930 Goldmine Dr Cumming, GA</td></tr>
+      </table>
+      <div>Booking Modifications</div>
+      <table>
+        <tr><td></td><td>Modified</td><td>Previous</td></tr>
+        <tr><td>Date &amp; Time</td><td>12/11/2026 12:00 PM</td><td>12/08/2026 02:30 PM</td></tr>
+      </table>
+    `;
+
+    const mod = parseMessage({
+      id: "1a25083a3e852308",
+      subject: "A booking was modified.",
+      internalDateMs: Date.UTC(2026, 11, 7, 12, 38),
+      htmlBody: modHtml,
+    });
+
+    expect(mod.k).toBe("mod");
+    expect(mod.prev).toBe("12/08/2026");
+    expect(mod.pst).toBe(14 * 60 + 30);
+    expect(mod.bk?.id).toBe("3939");
+    expect(mod.bk?.day).toBe("12/11/2026");
+    expect(mod.bk?.st).toBe(12 * 60);
+    expect(mod.bk?.cu).toBe("Guadalupe Zamudio");
+  });
 });

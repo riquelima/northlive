@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { buildSchedule } from "@/lib/north-live/schedule-engine";
 import { getServerSession, refreshSessionIfNeeded } from "@/lib/server/auth";
-import { getGoogleOAuthConfig, syncGmail } from "@/lib/server/gmail-sync";
+import {
+  getGoogleOAuthConfig,
+  shouldSkipAutoPoll,
+  syncGmail,
+} from "@/lib/server/gmail-sync";
 import { getRequestOrigin, isHttpsRequest } from "@/lib/server/origin";
 import { loadOAuthTokens, loadState } from "@/lib/server/store";
 
@@ -23,10 +27,10 @@ export async function GET(request: Request) {
   if (
     autoPoll &&
     hasGmailToken &&
-    (!state.lastSyncAt || Date.now() - state.lastSyncAt > 15_000)
+    !shouldSkipAutoPoll(state.lastSyncAt)
   ) {
     const needsFull =
-      !state.lastFullSyncAt || Date.now() - state.lastFullSyncAt > 15 * 60_000;
+      !state.lastFullSyncAt || Date.now() - state.lastFullSyncAt > 30 * 60_000;
     await syncGmail({ full: needsFull }).catch(() => undefined);
     state = await loadState();
   }
