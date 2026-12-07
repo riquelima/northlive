@@ -142,7 +142,11 @@ export function buildSchedule(
     if (confirmTs) existing.cf = Math.max(existing.cf || 0, confirmTs);
     for (const [field, val] of Object.entries(bk)) {
       if (val !== "" && val != null && !(Array.isArray(val) && val.length === 0)) {
-        (existing as unknown as Record<string, unknown>)[field] = val;
+        const cleanVal =
+          field === "to" && typeof val === "string"
+            ? (/\$[\d,]+(?:\.\d{2})?/.exec(val)?.[0] ?? val)
+            : val;
+        (existing as unknown as Record<string, unknown>)[field] = cleanVal;
       }
     }
     if (!keepGone) {

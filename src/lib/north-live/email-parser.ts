@@ -40,6 +40,9 @@ const BOOKING_LABELS = [
   "Convenience fee",
   "Discounted Total",
   "TOTAL",
+  "FUTURE VISITS",
+  "Adjustment Note",
+  "Additional Info:",
   "STEP 7",
   "Special Instructions",
   "Additional Information",
@@ -211,6 +214,9 @@ function parseBookingFields(flatText: string): ParsedBooking | null {
   const loc = extractField(flatText, "Location");
   const apt = extractField(flatText, "Apt");
 
+  const rawTotal = extractField(flatText, "TOTAL");
+  const totalMatch = /\$[\d,]+(?:\.\d{2})?/.exec(rawTotal);
+
   return {
     id,
     cu: extractField(flatText, "Customer Name"),
@@ -224,7 +230,7 @@ function parseBookingFields(flatText: string): ParsedBooking | null {
     pr: extractField(flatText, "Professional(s)")
       .split(/\s*,\s*/)
       .filter(Boolean),
-    to: extractField(flatText, "TOTAL"),
+    to: totalMatch ? totalMatch[0] : rawTotal,
     pm: extractField(flatText, "Payment Method"),
   };
 }
