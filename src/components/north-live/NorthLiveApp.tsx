@@ -80,6 +80,9 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const [adminOpen, setAdminOpen] = useState(false);
 
   const lastPollRef = useRef<number>(0);
+  const bootedForRef = useRef<string | null>(null);
+  const sessionEmail = session?.email ?? null;
+  const sessionRole = session?.role ?? null;
 
   const fetchLive = useCallback(async (poll = true) => {
     try {
@@ -87,6 +90,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         cache: "no-store",
       });
       if (res.status === 401) {
+        bootedForRef.current = null;
         setSession(null);
         setData(null);
         return;
@@ -94,7 +98,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       if (!res.ok) return;
       const json = (await res.json()) as LivePayload;
       setData(json);
-      setSession(json.user);
+      setSession((prev) =>
+        prev && prev.email === json.user.email && prev.role === json.user.role
+          ? prev
+          : json.user,
+      );
       lastPollRef.current = Date.now();
     } catch {
       /* retain last state on transient network error */
@@ -130,7 +138,12 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
   // Boot + handle OAuth callback query params (`?gmail=connected` / `?gmail_error=...`)
   useEffect(() => {
-    if (!session) return;
+    if (!sessionEmail) {
+      bootedForRef.current = null;
+      return;
+    }
+    if (bootedForRef.current === sessionEmail) return;
+    bootedForRef.current = sessionEmail;
 
     const params = new URLSearchParams(window.location.search);
     const gmailParam = params.get("gmail");
@@ -144,6 +157,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       setBannerError(`Erro na conexão Google: ${gmailError}`);
     }
 
+    if (Date.now() - lastPollRef.current < 5000 && gmailParam !== "connected") {
+      return;
+    }
+
     void fetchLive(false).then(async () => {
       if (gmailParam === "connected") {
         setBannerInfo("Gmail conectado! Subindo histórico completo dos últimos 60 dias…");
@@ -151,11 +168,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         setBannerInfo(null);
       }
     });
-  }, [session, fetchLive, triggerSync]);
+  }, [sessionEmail, fetchLive, triggerSync]);
 
   // Live clock tick every 15s (keeps active timers & lateness accurate) + 55s Gmail auto-poll
   useEffect(() => {
-    if (!session) return;
+    if (!sessionEmail) return;
     const timer = setInterval(() => {
       const now = Date.now();
       setNowMs(now);
@@ -178,7 +195,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [session, data?.gmailConnected, syncing, fetchLive]);
+  }, [sessionEmail, sessionRole, data?.gmailConnected, syncing, fetchLive]);
 
   const todayParts = etParts(nowMs);
   const daysStrip = useMemo(() => {
