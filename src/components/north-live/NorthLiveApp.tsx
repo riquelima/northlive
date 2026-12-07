@@ -467,6 +467,32 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     await fetch("/api/push/test", { method: "POST" });
   }
 
+  async function handleSendBroadcast(payload: {
+    title: string;
+    message: string;
+    audience: "team" | "all";
+  }): Promise<{ sent: number; totalTargets: number }> {
+    const res = await fetch("/api/push/broadcast", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      sent?: number;
+      totalTargets?: number;
+    };
+    if (!res.ok || !json.ok) {
+      throw new Error(json.error || "Não foi possível enviar o aviso.");
+    }
+    await fetchLive(false);
+    return {
+      sent: json.sent || 0,
+      totalTargets: json.totalTargets || 0,
+    };
+  }
+
   const handleSplashComplete = useCallback(() => {
     setSplashActive(false);
   }, []);
@@ -881,6 +907,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             pushCaps={pushCaps}
             onEnablePush={handleEnablePush}
             onTestPush={handleTestPush}
+            onSendBroadcast={handleSendBroadcast}
             onTriggerFullSync={() => triggerSync(true)}
             onDisconnectGmail={handleDisconnectGmail}
             onSaveRecurring={handleSaveRecurring}

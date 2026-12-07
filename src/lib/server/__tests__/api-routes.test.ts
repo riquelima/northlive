@@ -30,6 +30,7 @@ import { POST as recurringPost } from "@/app/api/config/recurring/route";
 import { POST as exportEnvPost } from "@/app/api/auth/google/export-env/route";
 import { POST as tokenPost } from "@/app/api/auth/google/token/route";
 import { POST as pushSubscribePost } from "@/app/api/push/subscribe/route";
+import { POST as pushBroadcastPost } from "@/app/api/push/broadcast/route";
 import { isHttpsRequest } from "@/lib/server/origin";
 import {
   buildSupabaseHeaders,
@@ -302,5 +303,78 @@ describe("North Live API routes integration", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("allows only admin to broadcast team notifications via /api/push/broadcast and persists to Alertas", async () => {
+    const unauthRes = await pushBroadcastPost(
+      new Request("http://localhost:3050/api/push/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ title: "Aviso", message: "Chave alterada" }),
+      }),
+    );
+    expect(unauthRes.status).toBe(401);
+
+    await loginPost(
+      new Request("http://localhost:3050/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "equipe", password: "team123" }),
+      }),
+    );
+    const teamRes = await pushBroadcastPost(
+      new Request("http://localhost:3050/api/push/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ title: "Aviso", message: "Chave alterada" }),
+      }),
+    );
+    expect(teamRes.status).toBe(403);
+
+    await loginPost(
+      new Request("http://localhost:3050/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "northcleaningatl@gmail.com",
+          password: "test-admin-password",
+        }),
+      }),
+    );
+
+    const emptyRes = await pushBroadcastPost(
+      new Request("http://localhost:3050/api/push/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ title: "Aviso", message: "   " }),
+      }),
+    );
+    expect(emptyRes.status).toBe(400);
+
+    const okRes = await pushBroadcastPost(
+      new Request("http://localhost:3050/api/push/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          title: "Mudança de portão",
+          message: "Código novo: #4421",
+          audience: "team",
+        }),
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    const okJson = (await okRes.json()) as { ok: boolean; id: string; audience: string };
+    expect(okJson.ok).toBe(true);
+    expect(okJson.id).toMatch(/^notice-/);
+    expect(okJson.audience).toBe("team");
+
+    const liveRes = await liveGet(new Request("http://localhost:3050/api/live"));
+    expect(liveRes.status).toBe(200);
+    const liveJson = (await liveRes.json()) as {
+      AL: Array<{ id: string; k: string; cu: string; d: string }>;
+    };
+    const posted = liveJson.AL.find((a) => a.id === okJson.id);
+    expect(posted).toMatchObject({
+      id: okJson.id,
+      k: "notice",
+      cu: "Mudança de portão",
+      d: "Código novo: #4421",
+    });
+
+    await fs.rm(dataFile, { force: true });
   });
 });

@@ -1,7 +1,7 @@
 import { sendNotification, setVapidDetails } from "web-push";
 import { ALERT_KIND_META } from "@/lib/north-live/schedule-engine";
 import { etParts, formatTime } from "@/lib/north-live/time";
-import type { ParsedMessage } from "@/lib/north-live/types";
+import type { ParsedMessage, PushSubscriptionRecord } from "@/lib/north-live/types";
 import { deletePushSubscription, loadPushSubscriptions } from "./store";
 
 export interface PushNotificationPayload {
@@ -112,14 +112,18 @@ export function buildPushPayloadsForNewMessages(
 
 export async function dispatchPushNotifications(
   payloads: PushNotificationPayload[],
-): Promise<{ sent: number; failed: number }> {
+  audienceFilter?: (sub: PushSubscriptionRecord) => boolean,
+): Promise<{ sent: number; failed: number; totalTargets: number }> {
   if (payloads.length === 0 || !ensureVapidConfigured()) {
-    return { sent: 0, failed: 0 };
+    return { sent: 0, failed: 0, totalTargets: 0 };
   }
 
-  const subscriptions = await loadPushSubscriptions();
+  const allSubscriptions = await loadPushSubscriptions();
+  const subscriptions = audienceFilter
+    ? allSubscriptions.filter(audienceFilter)
+    : allSubscriptions;
   if (subscriptions.length === 0) {
-    return { sent: 0, failed: 0 };
+    return { sent: 0, failed: 0, totalTargets: 0 };
   }
 
   let sent = 0;
@@ -149,5 +153,5 @@ export async function dispatchPushNotifications(
     );
   }
 
-  return { sent, failed };
+  return { sent, failed, totalTargets: subscriptions.length };
 }

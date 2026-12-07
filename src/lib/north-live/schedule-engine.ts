@@ -70,6 +70,7 @@ export const ALERT_KIND_META: Partial<
   ref: { label: "Reembolso", tab: "p", hex: "#D93636" },
   rev: { label: "Review", tab: "r", hex: "#C99700" },
   low: { label: "Nota baixa", tab: "r", hex: "#D93636" },
+  notice: { label: "Aviso da Administração", tab: "a", hex: "#0EC0E0" },
 };
 
 export const CRITICAL_ALERT_KINDS = new Set<MessageKind>([

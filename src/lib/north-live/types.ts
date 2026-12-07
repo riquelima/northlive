@@ -40,7 +40,8 @@ export type MessageKind =
   | "dep"
   | "ref"
   | "rev"
-  | "low";
+  | "low"
+  | "notice";
 
 export interface RawEmailInput {
   id: string;

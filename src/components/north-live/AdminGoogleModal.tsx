@@ -5,8 +5,10 @@ import {
   BellRing,
   CheckCircle2,
   LogOut,
+  Megaphone,
   Plus,
   RefreshCw,
+  Send,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -30,6 +32,11 @@ interface AdminGoogleModalProps {
   pushCaps: PushClientCapabilities;
   onEnablePush: () => Promise<{ ok: boolean; error?: string }>;
   onTestPush: () => Promise<void>;
+  onSendBroadcast: (payload: {
+    title: string;
+    message: string;
+    audience: "team" | "all";
+  }) => Promise<{ sent: number; totalTargets: number }>;
   onTriggerFullSync: () => Promise<void>;
   onDisconnectGmail: () => Promise<void>;
   onSaveRecurring: (items: RecurringRule[]) => Promise<void>;
@@ -58,6 +65,7 @@ export function AdminGoogleModal({
   pushCaps,
   onEnablePush,
   onTestPush,
+  onSendBroadcast,
   onTriggerFullSync,
   onDisconnectGmail,
   onSaveRecurring,
@@ -69,6 +77,9 @@ export function AdminGoogleModal({
   const [newCustomer, setNewCustomer] = useState("");
   const [newWd, setNewWd] = useState(1);
   const [newTime, setNewTime] = useState("09:00");
+  const [noticeTitle, setNoticeTitle] = useState("");
+  const [noticeMessage, setNoticeMessage] = useState("");
+  const [noticeAudience, setNoticeAudience] = useState<"team" | "all">("all");
   const { mounted, closing } = useAnimatedModal(open, onClose);
 
   if (!mounted) return null;
@@ -234,6 +245,102 @@ export function AdminGoogleModal({
                     </button>
                   </div>
                 ) : null}
+              </div>
+            </section>
+          ) : null}
+
+          {/* Broadcast Notification Post to Team */}
+          {isAdmin ? (
+            <section className="rounded-2xl border border-[#0EC0E0]/35 bg-[#0EC0E0]/8 p-3.5 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-[#0A2E3C] text-[#0EC0E0] flex items-center justify-center flex-none">
+                  <Megaphone className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold leading-tight">
+                    Enviar Aviso / Push para a Equipe
+                  </h3>
+                  <p className="text-[11.5px] text-[var(--nl-muted)]">
+                    Publica em Alertas e envia notificação para os celulares da equipe.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={noticeTitle}
+                  onChange={(e) => setNoticeTitle(e.target.value)}
+                  placeholder="Título (opcional · ex.: Atenção na rota)"
+                  className="w-full min-h-[42px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                />
+                <textarea
+                  rows={2}
+                  maxLength={300}
+                  value={noticeMessage}
+                  onChange={(e) => setNoticeMessage(e.target.value)}
+                  placeholder="Escreva a notificação para a equipe…"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base resize-none"
+                />
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setNoticeAudience("all")}
+                    className={`min-h-[38px] rounded-xl text-xs font-semibold border nl-tap ${
+                      noticeAudience === "all"
+                        ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
+                        : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-muted)]"
+                    }`}
+                  >
+                    Equipe + Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNoticeAudience("team")}
+                    className={`min-h-[38px] rounded-xl text-xs font-semibold border nl-tap ${
+                      noticeAudience === "team"
+                        ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
+                        : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-muted)]"
+                    }`}
+                  >
+                    Somente Equipe
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy || !noticeMessage.trim()}
+                  onClick={async () => {
+                    setBusy(true);
+                    setFeedback(null);
+                    try {
+                      const res = await onSendBroadcast({
+                        title: noticeTitle.trim(),
+                        message: noticeMessage.trim(),
+                        audience: noticeAudience,
+                      });
+                      setNoticeTitle("");
+                      setNoticeMessage("");
+                      setFeedback(
+                        res.sent > 0
+                          ? `Notificação enviada no app e entregue para ${res.sent} aparelho(s)!`
+                          : "Aviso publicado nos Alertas da equipe! (Push será entregue nos aparelhos que tiverem notificações ativadas.)",
+                      );
+                    } catch (err) {
+                      setFeedback(
+                        err instanceof Error ? err.message : "Erro ao enviar notificação.",
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="w-full min-h-[44px] rounded-xl bg-[#0A7A92] hover:bg-[#086A80] text-white font-bold text-xs inline-flex items-center justify-center gap-2 nl-tap disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" aria-hidden="true" />
+                  {busy ? "Enviando…" : "Enviar Notificação Agora"}
+                </button>
               </div>
             </section>
           ) : null}

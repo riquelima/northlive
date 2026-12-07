@@ -223,28 +223,32 @@ export function AlertsAndPaymentsView({
                   </p>
                 ) : null}
 
-                <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold">
-                  <a
-                    href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(item.id)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
-                  >
-                    <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                    Ver e-mail
-                  </a>
-                  {item.b ? (
-                    <a
-                      href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(item.b)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                      Booking #{item.b}
-                    </a>
-                  ) : null}
-                </div>
+                {item.k !== "notice" || item.b ? (
+                  <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold">
+                    {item.k !== "notice" ? (
+                      <a
+                        href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(item.id)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
+                      >
+                        <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                        Ver e-mail
+                      </a>
+                    ) : null}
+                    {item.b ? (
+                      <a
+                        href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(item.b)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                        Booking #{item.b}
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             );
           })}
