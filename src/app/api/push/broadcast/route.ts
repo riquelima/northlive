@@ -5,6 +5,7 @@ import { getServerSession } from "@/lib/server/auth";
 import { dispatchPushNotifications } from "@/lib/server/push";
 import { emitRealtimeEvent } from "@/lib/server/realtime";
 import { saveState } from "@/lib/server/store";
+import { sendWhatsAppGroupMessage } from "@/lib/server/uazapi";
 
 export async function POST(request: Request) {
   const session = await getServerSession();
@@ -59,23 +60,27 @@ export async function POST(request: Request) {
 
     emitRealtimeEvent("alert", title);
 
-    const pushRes = await dispatchPushNotifications(
-      [
-        {
-          title,
-          body: message,
-          url: "/?tab=alertas",
-          tag: noticeId,
-        },
-      ],
-      audience === "team" ? (sub) => sub.userRole === "team" : undefined,
-    );
+    const [pushRes, whatsappRes] = await Promise.all([
+      dispatchPushNotifications(
+        [
+          {
+            title,
+            body: message,
+            url: "/?tab=alertas",
+            tag: noticeId,
+          },
+        ],
+        audience === "team" ? (sub) => sub.userRole === "team" : undefined,
+      ),
+      sendWhatsAppGroupMessage({ title, message }),
+    ]);
 
     return NextResponse.json({
       ok: true,
       id: noticeId,
       audience,
       ...pushRes,
+      whatsapp: whatsappRes,
     });
   } catch {
     return NextResponse.json(

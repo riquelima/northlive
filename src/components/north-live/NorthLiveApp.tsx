@@ -471,7 +471,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     title: string;
     message: string;
     audience: "team" | "all";
-  }): Promise<{ sent: number; totalTargets: number }> {
+  }): Promise<{
+    sent: number;
+    totalTargets: number;
+    whatsapp?: { configured: boolean; ok: boolean; error?: string };
+  }> {
     const res = await fetch("/api/push/broadcast", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -482,6 +486,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       error?: string;
       sent?: number;
       totalTargets?: number;
+      whatsapp?: { configured: boolean; ok: boolean; error?: string };
     };
     if (!res.ok || !json.ok) {
       throw new Error(json.error || "Não foi possível enviar o aviso.");
@@ -490,6 +495,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     return {
       sent: json.sent || 0,
       totalTargets: json.totalTargets || 0,
+      whatsapp: json.whatsapp,
     };
   }
 

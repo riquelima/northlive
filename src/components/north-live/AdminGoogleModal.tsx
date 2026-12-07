@@ -36,7 +36,11 @@ interface AdminGoogleModalProps {
     title: string;
     message: string;
     audience: "team" | "all";
-  }) => Promise<{ sent: number; totalTargets: number }>;
+  }) => Promise<{
+    sent: number;
+    totalTargets: number;
+    whatsapp?: { configured: boolean; ok: boolean; error?: string };
+  }>;
   onTriggerFullSync: () => Promise<void>;
   onDisconnectGmail: () => Promise<void>;
   onSaveRecurring: (items: RecurringRule[]) => Promise<void>;
@@ -261,7 +265,7 @@ export function AdminGoogleModal({
                     Enviar Aviso / Push para a Equipe
                   </h3>
                   <p className="text-[11.5px] text-[var(--nl-muted)]">
-                    Publica em Alertas e envia notificação para os celulares da equipe.
+                    Publica em Alertas, envia push aos celulares e dispara no grupo do WhatsApp.
                   </p>
                 </div>
               </div>
@@ -323,10 +327,15 @@ export function AdminGoogleModal({
                       });
                       setNoticeTitle("");
                       setNoticeMessage("");
+                      const waText = res.whatsapp?.ok
+                        ? " e enviado no grupo do WhatsApp"
+                        : res.whatsapp?.configured
+                          ? ` (falha no WhatsApp: ${res.whatsapp.error || "erro desconhecido"})`
+                          : " (WhatsApp UAZAPI não configurado)";
                       setFeedback(
                         res.sent > 0
-                          ? `Notificação enviada no app e entregue para ${res.sent} aparelho(s)!`
-                          : "Aviso publicado nos Alertas da equipe! (Push será entregue nos aparelhos que tiverem notificações ativadas.)",
+                          ? `Aviso entregue no app, para ${res.sent} aparelho(s)${waText}!`
+                          : `Aviso publicado nos Alertas${waText}!`,
                       );
                     } catch (err) {
                       setFeedback(

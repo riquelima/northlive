@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -32,6 +32,7 @@ import { POST as tokenPost } from "@/app/api/auth/google/token/route";
 import { POST as pushSubscribePost } from "@/app/api/push/subscribe/route";
 import { POST as pushBroadcastPost } from "@/app/api/push/broadcast/route";
 import { isHttpsRequest } from "@/lib/server/origin";
+import { sendWhatsAppGroupMessage } from "@/lib/server/uazapi";
 import {
   buildSupabaseHeaders,
   loadPushSubscriptions,
@@ -374,6 +375,90 @@ describe("North Live API routes integration", () => {
       cu: "Mudança de portão",
       d: "Código novo: #4421",
     });
+
+    await fs.rm(dataFile, { force: true });
+  });
+
+  afterEach(() => {
+    delete process.env.UAZAPI_URL;
+    delete process.env.UAZAPI_TOKEN;
+    delete process.env.UAZAPI_WHATSAPP_GROUP_ID;
+    vi.unstubAllGlobals();
+  });
+
+  it("sends WhatsApp group notice via UAZAPI when /api/push/broadcast is called and handles failures gracefully", async () => {
+    process.env.UAZAPI_URL = "https://intelektus2.uazapi.com";
+    process.env.UAZAPI_TOKEN = "test-uazapi-token";
+    process.env.UAZAPI_WHATSAPP_GROUP_ID = "120363335088702159@g.us";
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loginPost(
+      new Request("http://localhost:3050/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "northcleaningatl@gmail.com",
+          password: "test-admin-password",
+        }),
+      }),
+    );
+
+    const okRes = await pushBroadcastPost(
+      new Request("http://localhost:3050/api/push/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          title: "Aviso Geral",
+          message: "Conferir chaves na van",
+          audience: "all",
+        }),
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    const okJson = (await okRes.json()) as {
+      ok: boolean;
+      whatsapp: { configured: boolean; ok: boolean; error?: string };
+    };
+    expect(okJson.ok).toBe(true);
+    expect(okJson.whatsapp).toEqual({ configured: true, ok: true });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://intelektus2.uazapi.com/send/text");
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>).token).toBe("test-uazapi-token");
+    expect(JSON.parse(String(init.body))).toEqual({
+      number: "120363335088702159@g.us",
+      text: "📢 *Aviso Geral*\n\nConferir chaves na van",
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      new Response("gateway timeout", { status: 502 }),
+    );
+    const failWaRes = await pushBroadcastPost(
+      new Request("http://localhost:3050/api/push/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          title: "",
+          message: "Segundo aviso",
+        }),
+      }),
+    );
+    expect(failWaRes.status).toBe(200);
+    const failWaJson = (await failWaRes.json()) as {
+      ok: boolean;
+      whatsapp: { configured: boolean; ok: boolean; error?: string };
+    };
+    expect(failWaJson.ok).toBe(true);
+    expect(failWaJson.whatsapp.configured).toBe(true);
+    expect(failWaJson.whatsapp.ok).toBe(false);
+    expect(failWaJson.whatsapp.error).toContain("UAZAPI HTTP 502");
+
+    delete process.env.UAZAPI_TOKEN;
+    const unconfigured = await sendWhatsAppGroupMessage({ message: "Sem config" });
+    expect(unconfigured).toMatchObject({ configured: false, ok: false });
 
     await fs.rm(dataFile, { force: true });
   });
