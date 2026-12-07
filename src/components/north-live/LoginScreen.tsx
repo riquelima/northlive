@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Lock, Mail, ShieldCheck, Users } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, ShieldCheck, Users } from "lucide-react";
 import { BrandSparkleIcon } from "./BrandLogo";
 
 interface LoginScreenProps {
@@ -13,6 +13,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
   const [mode, setMode] = useState<"admin" | "team">("admin");
   const [email, setEmail] = useState("northcleaningatl@gmail.com");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialNotice || null);
 
@@ -97,7 +98,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
               }`}
             >
               <Users className="w-4 h-4" aria-hidden="true" />
-              Equipe (PIN)
+              Equipe
             </button>
           </div>
 
@@ -143,14 +144,27 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
                 />
                 <input
                   id="login-pass"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === "admin" ? "Digite a senha" : "Digite o PIN da equipe"}
-                  className="w-full min-h-[48px] pl-10 pr-3.5 rounded-xl bg-[#06212C] border border-[#1D6480]/60 text-white text-base placeholder:text-[#6B8A97] focus:outline-none focus:border-[#0EC0E0]"
+                  className="w-full min-h-[48px] pl-10 pr-12 rounded-xl bg-[#06212C] border border-[#1D6480]/60 text-white text-base placeholder:text-[#6B8A97] focus:outline-none focus:border-[#0EC0E0]"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  aria-pressed={showPassword}
+                  className="w-10 h-10 rounded-lg flex items-center justify-center text-[#9BB8C4] hover:text-white hover:bg-white/10 absolute right-1.5 top-1/2 -translate-y-1/2 nl-tap-sm"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
 
@@ -178,8 +192,8 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
 
           <p className="text-[12px] text-[#B3C8D1]/80 text-center mt-4 leading-relaxed">
             {mode === "admin"
-              ? "Após entrar, conecte o Gmail da North Cleaning uma única vez para subir os dados ao vivo."
-              : "A equipe visualiza a agenda e registra pagamentos sem precisar acessar o Gmail."}
+              ? "Acesso administrativo."
+              : "A equipe visualiza a agenda e registra pagamentos."}
           </p>
         </div>
       </div>
