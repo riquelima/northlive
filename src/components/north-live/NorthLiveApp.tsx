@@ -24,6 +24,7 @@ import {
   syncExistingPushSubscription,
   type PushClientCapabilities,
 } from "@/lib/client/push-client";
+import { playNavClickSound } from "@/lib/client/ui-sound";
 import {
   ALERT_KIND_META,
   CRITICAL_ALERT_KINDS,
@@ -933,6 +934,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => {
+                    playNavClickSound();
                     setTab(id);
                     mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
                   }}
