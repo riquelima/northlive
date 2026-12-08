@@ -60,19 +60,13 @@ interface AgendaViewProps {
 
 const CONFIRMATION_OPTIONS = [
   {
-    id: "pending",
-    label: "Pendente",
-    active:
-      "border-[#E2701A]/60 bg-[#E2701A]/15 text-[#B5540E] dark:text-[#FF9E57]",
-  },
-  {
     id: "confirmed",
-    label: "Confirmado",
+    label: "Confirmar",
     active: "border-[#1F9D5A] bg-[#1F9D5A] text-white",
   },
   {
     id: "cancelled",
-    label: "Cancelado",
+    label: "Cancelar",
     active: "border-[#D93636] bg-[#D93636] text-white",
   },
 ] as const;
@@ -465,10 +459,10 @@ export function AgendaView({
                   <div
                     role="group"
                     aria-label="Confirmação da reserva"
-                    className="grid grid-cols-3 gap-1.5"
+                    className="grid grid-cols-2 gap-1.5"
                   >
                     {CONFIRMATION_OPTIONS.map((opt) => {
-                      const current = confirmations[o.k]?.status ?? "pending";
+                      const current = confirmations[o.k]?.status ?? null;
                       const active = current === opt.id;
                       return (
                         <button
@@ -487,9 +481,6 @@ export function AgendaView({
                       );
                     })}
                   </div>
-                  <p className="text-[10.5px] text-[var(--nl-muted)] mt-1 leading-snug">
-                    Só marca a confirmação da equipe; não altera a reserva.
-                  </p>
                 </div>
 
                 {/* Expanded Detail Drawer */}
