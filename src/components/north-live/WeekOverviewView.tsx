@@ -4,7 +4,6 @@ import React, { useMemo, useState } from "react";
 import { AlertCircle, CalendarRange, Sparkles, UserCheck } from "lucide-react";
 import { getWeekDayKeys, parseUsdAmount } from "@/lib/north-live/insights-engine";
 import {
-  STATUS_META,
   computeCleaningStatus,
   isBookingVisible,
 } from "@/lib/north-live/schedule-engine";
@@ -234,7 +233,6 @@ export function WeekOverviewView({
               ) : (
                 <div className="divide-y divide-[var(--nl-border)]/70">
                   {rows.map(({ o, s }) => {
-                    const meta = STATUS_META[s.st];
                     const cleaners =
                       s.ps.length > 0
                         ? s.ps.map((p) => teams[p.w] || p.w)
@@ -248,17 +246,13 @@ export function WeekOverviewView({
                         key={o.k}
                         type="button"
                         onClick={() => onSelectDay(dayKey)}
-                        className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--nl-surface-muted)]/50 nl-tap max-[399px]:grid max-[399px]:grid-cols-[8px_auto_minmax(0,1fr)] max-[399px]:gap-x-2 max-[399px]:gap-y-1"
+                        className="w-full min-h-[44px] px-1.5 py-2.5 grid grid-cols-[51px_minmax(0,1fr)_51px] min-[360px]:grid-cols-[54px_minmax(0,1fr)_54px] items-center gap-x-1 text-left hover:bg-[var(--nl-surface-muted)]/50 nl-tap"
                       >
-                        <span
-                          style={{ backgroundColor: meta.hex }}
-                          className="w-2 h-2 rounded-full flex-none max-[399px]:col-start-1 max-[399px]:row-start-1"
-                        />
-                        <span className="text-xs font-extrabold tabular-nums whitespace-nowrap w-[58px] flex-none max-[399px]:col-start-2 max-[399px]:row-start-1">
+                        <span className="text-[11.5px] min-[360px]:text-xs font-extrabold tabular-nums whitespace-nowrap">
                           {formatTime(o.st)}
                         </span>
-                        <div className="nl-week-identity min-w-0 max-[399px]:col-span-3 max-[399px]:row-start-2">
-                          <div className="text-[13px] font-bold leading-snug flex items-start gap-1">
+                        <div className="min-w-0 text-center">
+                          <div className="text-[11.5px] min-[360px]:text-[13px] font-bold leading-snug flex items-center justify-center gap-1">
                             <span className="min-w-0 break-words">
                               {o.cu || `Booking #${o.id}`}
                             </span>
@@ -269,27 +263,25 @@ export function WeekOverviewView({
                               />
                             ) : null}
                           </div>
-                          <div className="text-[11px] text-[var(--nl-muted)] flex items-center gap-1">
+                          <div className="text-[11px] text-[var(--nl-muted)] leading-snug mt-0.5">
                             {unassigned ? (
-                              <span className="text-[#E2701A] font-semibold min-w-0 break-words">
+                              <span className="text-[#E2701A] font-semibold break-words">
                                 Sem cleaner atribuída
                               </span>
                             ) : (
-                              <>
-                                <UserCheck className="w-3 h-3 flex-none" />
+                              <span className="inline-flex items-start justify-center gap-1 min-w-0">
+                                <UserCheck className="w-3 h-3 flex-none mt-0.5" />
                                 <span className="min-w-0 break-words">
                                   {cleaners.join(", ")}
                                 </span>
-                              </>
+                              </span>
                             )}
                           </div>
                         </div>
 
-                        {isAdmin && o.to ? (
-                          <span className="text-xs font-bold tabular-nums text-[var(--nl-ink)] flex-none max-[399px]:col-start-3 max-[399px]:row-start-1">
-                            {o.to}
-                          </span>
-                        ) : null}
+                        <span className="text-[11.5px] min-[360px]:text-xs font-bold tabular-nums text-[var(--nl-ink)] text-right">
+                          {isAdmin && o.to ? o.to : ""}
+                        </span>
                       </button>
                     );
                   })}
