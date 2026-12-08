@@ -43,41 +43,56 @@ function getAudioContext(): AudioContext | null {
 function triggerSoftTapEnvelope(ctx: AudioContext): void {
   const now = ctx.currentTime;
 
-  // 1. Subtle low-mid tactile body (14ms damped sine)
+  // 1. Subtle low-mid tactile body (18ms damped sine)
   const bodyOsc = ctx.createOscillator();
   const bodyGain = ctx.createGain();
   bodyOsc.type = "sine";
   bodyOsc.frequency.setValueAtTime(680, now);
-  bodyOsc.frequency.exponentialRampToValueAtTime(240, now + 0.014);
+  bodyOsc.frequency.exponentialRampToValueAtTime(240, now + 0.018);
 
   bodyGain.gain.setValueAtTime(0.0001, now);
-  bodyGain.gain.linearRampToValueAtTime(0.055, now + 0.0015);
-  bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
+  bodyGain.gain.linearRampToValueAtTime(0.075, now + 0.0015);
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.019);
 
   bodyOsc.connect(bodyGain);
   bodyGain.connect(ctx.destination);
   bodyOsc.start(now);
-  bodyOsc.stop(now + 0.017);
+  bodyOsc.stop(now + 0.021);
 
-  // 2. Crisp 6ms micro-click transient
+  // 2. Crisp 7ms micro-click transient
   const clickOsc = ctx.createOscillator();
   const clickGain = ctx.createGain();
   clickOsc.type = "triangle";
   clickOsc.frequency.setValueAtTime(1600, now);
-  clickOsc.frequency.exponentialRampToValueAtTime(720, now + 0.006);
+  clickOsc.frequency.exponentialRampToValueAtTime(720, now + 0.007);
 
   clickGain.gain.setValueAtTime(0.0001, now);
-  clickGain.gain.linearRampToValueAtTime(0.022, now + 0.0008);
-  clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.007);
+  clickGain.gain.linearRampToValueAtTime(0.03, now + 0.0008);
+  clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.008);
 
   clickOsc.connect(clickGain);
   clickGain.connect(ctx.destination);
   clickOsc.start(now);
-  clickOsc.stop(now + 0.009);
+  clickOsc.stop(now + 0.01);
 }
 
 /**
- * Plays a gentle 14ms iOS-style click on navigation taps.
+ * Resumes the shared audio context on the first touch of the navigation bar.
+ * iOS only unlocks audio inside a gesture, so priming on pointerdown makes the
+ * following click reliable even after the app returns from the background.
+ */
+export function primeNavAudio(): void {
+  const ctx = getAudioContext();
+  if (!ctx || ctx.state === "running") return;
+  try {
+    void ctx.resume().catch(() => undefined);
+  } catch {
+    /* ignore audio errors on restricted devices */
+  }
+}
+
+/**
+ * Plays a gentle iOS-style click on navigation taps.
  * Uses ambient audio session on iOS so it respects the hardware Silent switch.
  */
 export function playNavClickSound(): void {
@@ -85,14 +100,10 @@ export function playNavClickSound(): void {
   if (!ctx) return;
 
   try {
-    if (ctx.state === "suspended") {
-      void ctx
-        .resume()
-        .then(() => {
-          triggerSoftTapEnvelope(ctx);
-        })
-        .catch(() => undefined);
-      return;
+    // Schedule inside the gesture, even while suspended: the envelope plays as
+    // soon as resume() completes instead of losing the gesture context.
+    if (ctx.state !== "running") {
+      void ctx.resume().catch(() => undefined);
     }
     triggerSoftTapEnvelope(ctx);
   } catch {

@@ -24,7 +24,7 @@ import {
   syncExistingPushSubscription,
   type PushClientCapabilities,
 } from "@/lib/client/push-client";
-import { playNavClickSound } from "@/lib/client/ui-sound";
+import { playNavClickSound, primeNavAudio } from "@/lib/client/ui-sound";
 import { notificationCopyForAlert } from "@/lib/north-live/notification-copy";
 import {
   ALERT_KIND_META,
@@ -1089,6 +1089,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         {/* iOS Frosted Bottom Tab Bar (permanently locked at shell bottom) */}
         <nav
           aria-label="Seções"
+          onPointerDown={primeNavAudio}
           className="nl-bottom-nav flex-none z-40 w-full bg-[var(--nl-surface)]/95 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
         >
           <div className={`grid ${isAdmin ? "grid-cols-5" : "grid-cols-3"}`}>
