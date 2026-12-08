@@ -182,6 +182,19 @@ export interface RecurringRule {
   sv?: string;
 }
 
+export interface ManagedUser {
+  email: string;
+  passwordHash: string;
+  role: "admin" | "team";
+  createdAt: number;
+}
+
+export interface ManagedUserPublic {
+  email: string;
+  role: "admin" | "team";
+  createdAt: number;
+}
+
 export interface NorthLivePersistedState {
   gmailConnected: boolean;
   gmailEmail: string | null;

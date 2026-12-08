@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_RECURRING_RULES } from "@/lib/north-live/schedule-engine";
 import type {
+  ManagedUser,
   NorthLivePersistedState,
   PushSubscriptionRecord,
 } from "@/lib/north-live/types";
@@ -21,6 +22,7 @@ interface LocalDiskPayload {
   state: NorthLivePersistedState;
   oauthTokens: OAuthTokenRecord | null;
   pushSubscriptions?: Record<string, PushSubscriptionRecord>;
+  users?: Record<string, ManagedUser>;
 }
 
 const DATA_DIR =
@@ -111,12 +113,14 @@ async function readDisk(): Promise<LocalDiskPayload> {
       state: { ...createInitialState(), ...(parsed.state || {}) },
       oauthTokens: parsed.oauthTokens || null,
       pushSubscriptions: parsed.pushSubscriptions || {},
+      users: parsed.users || {},
     };
   } catch {
     return {
       state: createInitialState(),
       oauthTokens: null,
       pushSubscriptions: {},
+      users: {},
     };
   }
 }
@@ -397,5 +401,68 @@ export async function deletePushSubscription(endpoint: string): Promise<void> {
     const nextSubs = { ...(disk.pushSubscriptions || {}) };
     delete nextSubs[endpoint];
     await writeDisk({ ...disk, pushSubscriptions: nextSubs });
+  });
+}
+
+export async function loadManagedUsers(): Promise<ManagedUser[]> {
+  const supa = getSupabaseConfig();
+  if (supa) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      supa,
+      "nl_users?select=*&order=created_at.asc",
+    );
+    return (rows || []).map((r) => ({
+      email: String(r.email || "").toLowerCase(),
+      passwordHash: String(r.password_hash || ""),
+      role: r.role === "admin" ? "admin" : "team",
+      createdAt: r.created_at ? Date.parse(String(r.created_at)) : Date.now(),
+    }));
+  }
+
+  const disk = await readDisk();
+  return Object.values(disk.users || {}).sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export async function saveManagedUser(user: ManagedUser): Promise<void> {
+  return enqueueLocked(async () => {
+    const supa = getSupabaseConfig();
+    if (supa) {
+      await supabaseFetch(supa, "nl_users", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify({
+          email: user.email,
+          password_hash: user.passwordHash,
+          role: user.role,
+          created_at: new Date(user.createdAt).toISOString(),
+        }),
+      });
+      return;
+    }
+
+    const disk = await readDisk();
+    await writeDisk({
+      ...disk,
+      users: { ...(disk.users || {}), [user.email]: user },
+    });
+  });
+}
+
+export async function deleteManagedUser(email: string): Promise<void> {
+  return enqueueLocked(async () => {
+    const supa = getSupabaseConfig();
+    if (supa) {
+      await supabaseFetch(
+        supa,
+        `nl_users?email=eq.${encodeURIComponent(email)}`,
+        { method: "DELETE" },
+      );
+      return;
+    }
+
+    const disk = await readDisk();
+    const users = { ...(disk.users || {}) };
+    delete users[email];
+    await writeDisk({ ...disk, users });
   });
 }

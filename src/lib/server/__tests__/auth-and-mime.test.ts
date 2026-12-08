@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   createOAuthStateToken,
   createSessionToken,
+  hashPassword,
+  verifyAdminCredentials,
   verifyOAuthStateToken,
+  verifyPassword,
   verifySessionToken,
-  verifyCredentials,
 } from "../auth";
 import { extractGmailMessageContent } from "../gmail-mime";
 import { buildGoogleOAuthUrl } from "../gmail-sync";
@@ -29,32 +31,27 @@ describe("server auth and mime helpers", () => {
     const env = {
       ADMIN_EMAIL: "northcleaningatl@gmail.com",
       ADMIN_PASSWORD: "north123",
-      TEAM_PIN: "team999",
-      TEAM_TEST_PIN: "EQUIPETESTE",
     };
 
-    expect(verifyCredentials("northcleaningatl@gmail.com", "north123", env)).toEqual({
+    expect(verifyAdminCredentials("northcleaningatl@gmail.com", "north123", env)).toEqual({
       email: "northcleaningatl@gmail.com",
       role: "admin",
     });
-    expect(verifyCredentials("NORTHCLEANINGATL@GMAIL.COM", "north123", env)).toEqual({
+    expect(verifyAdminCredentials("NORTHCLEANINGATL@GMAIL.COM", "north123", env)).toEqual({
       email: "northcleaningatl@gmail.com",
       role: "admin",
     });
-    expect(verifyCredentials("northcleaningatl@gmail.com", "wrong", env)).toBeNull();
-    expect(verifyCredentials("equipe", "team999", env)).toEqual({
-      email: "equipe@northcleaningatl.com",
-      role: "team",
-    });
-    expect(verifyCredentials("equipe", "EQUIPETESTE", env)).toEqual({
-      email: "equipe@northcleaningatl.com",
-      role: "team",
-    });
-    expect(verifyCredentials("equipe", " EQUIPETESTE ", env)).toEqual({
-      email: "equipe@northcleaningatl.com",
-      role: "team",
-    });
-    expect(verifyCredentials("equipe", "equipeteste", env)).toBeNull();
+    expect(verifyAdminCredentials("northcleaningatl@gmail.com", "wrong", env)).toBeNull();
+    expect(verifyAdminCredentials("outra@pessoa.com", "north123", env)).toBeNull();
+  });
+
+  it("hashes and verifies managed user passwords with scrypt", () => {
+    const hash = hashPassword("minha-senha-123");
+    expect(hash.startsWith("scrypt$")).toBe(true);
+    expect(hash).not.toContain("minha-senha-123");
+    expect(verifyPassword("minha-senha-123", hash)).toBe(true);
+    expect(verifyPassword("senha-errada", hash)).toBe(false);
+    expect(verifyPassword("minha-senha-123", "formato-invalido")).toBe(false);
   });
 
   it("recursively extracts headers and base64url plain/html bodies from Gmail payload", () => {

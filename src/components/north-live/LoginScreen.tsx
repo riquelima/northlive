@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Eye, EyeOff, Lock, Mail, ShieldCheck, Users } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { BrandSparkleIcon } from "./BrandLogo";
 
 interface LoginScreenProps {
@@ -10,8 +10,7 @@ interface LoginScreenProps {
 }
 
 export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
-  const [mode, setMode] = useState<"admin" | "team">("admin");
-  const [email, setEmail] = useState("northcleaningatl@gmail.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -26,7 +25,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: mode === "admin" ? email.trim() : "equipe",
+          email: email.trim(),
           password,
         }),
       });
@@ -39,12 +38,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
         setError(json.error || "Não foi possível entrar.");
         return;
       }
-      onSuccess(
-        json.user || {
-          email: mode === "admin" ? email.trim() : "equipe@northcleaningatl.com",
-          role: mode,
-        },
-      );
+      onSuccess(json.user || { email: email.trim(), role: "team" });
     } catch {
       setError("Erro de conexão. Tente novamente.");
     } finally {
@@ -69,73 +63,38 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
 
         {/* Login card */}
         <div className="rounded-3xl bg-[#0A2E3C] border border-[#1D6480]/50 p-5 shadow-2xl">
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#06212C] mb-5">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("admin");
-                setError(null);
-              }}
-              className={`min-h-[44px] rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 nl-tap ${
-                mode === "admin"
-                  ? "bg-[#0A7A92] text-white shadow"
-                  : "text-[#B3C8D1] hover:text-white"
-              }`}
-            >
-              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              Administrador
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("team");
-                setError(null);
-              }}
-              className={`min-h-[44px] rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 nl-tap ${
-                mode === "team"
-                  ? "bg-[#0A7A92] text-white shadow"
-                  : "text-[#B3C8D1] hover:text-white"
-              }`}
-            >
-              <Users className="w-4 h-4" aria-hidden="true" />
-              Equipe
-            </button>
-          </div>
-
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === "admin" ? (
-              <div>
-                <label
-                  htmlFor="login-email"
-                  className="block text-xs font-semibold text-[#B3C8D1] mb-1.5"
-                >
-                  E-mail do Administrador
-                </label>
-                <div className="relative">
-                  <Mail
-                    className="w-4 h-4 text-[#46D3EC] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="northcleaningatl@gmail.com"
-                    className="w-full min-h-[48px] pl-10 pr-3.5 rounded-xl bg-[#06212C] border border-[#1D6480]/60 text-white text-base placeholder:text-[#6B8A97] focus:outline-none focus:border-[#0EC0E0]"
-                  />
-                </div>
+            <div>
+              <label
+                htmlFor="login-email"
+                className="block text-xs font-semibold text-[#B3C8D1] mb-1.5"
+              >
+                E-mail
+              </label>
+              <div className="relative">
+                <Mail
+                  className="w-4 h-4 text-[#46D3EC] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="seu@email.com"
+                  className="w-full min-h-[48px] pl-10 pr-3.5 rounded-xl bg-[#06212C] border border-[#1D6480]/60 text-white text-base placeholder:text-[#6B8A97] focus:outline-none focus:border-[#0EC0E0]"
+                />
               </div>
-            ) : null}
+            </div>
 
             <div>
               <label
                 htmlFor="login-pass"
                 className="block text-xs font-semibold text-[#B3C8D1] mb-1.5"
               >
-                {mode === "admin" ? "Senha de acesso" : "PIN da Equipe"}
+                Senha
               </label>
               <div className="relative">
                 <Lock
@@ -149,7 +108,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === "admin" ? "Digite a senha" : "Digite o PIN da equipe"}
+                  placeholder="Digite sua senha"
                   className="w-full min-h-[48px] pl-10 pr-12 rounded-xl bg-[#06212C] border border-[#1D6480]/60 text-white text-base placeholder:text-[#6B8A97] focus:outline-none focus:border-[#0EC0E0]"
                 />
                 <button
@@ -182,18 +141,12 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
               disabled={loading}
               className="w-full min-h-[50px] rounded-xl bg-[#0EC0E0] hover:bg-[#46D3EC] text-[#06212C] font-bold text-base shadow-lg shadow-[#0EC0E0]/25 nl-tap disabled:opacity-60"
             >
-              {loading
-                ? "Entrando…"
-                : mode === "admin"
-                  ? "Entrar como Administrador"
-                  : "Acessar Agenda da Equipe"}
+              {loading ? "Entrando…" : "Entrar"}
             </button>
           </form>
 
           <p className="text-[12px] text-[#B3C8D1]/80 text-center mt-4 leading-relaxed">
-            {mode === "admin"
-              ? "Acesso administrativo."
-              : "A equipe visualiza a agenda e registra pagamentos."}
+            Entre com o e-mail e a senha cadastrados pelo administrador.
           </p>
         </div>
       </div>

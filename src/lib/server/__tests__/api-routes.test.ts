@@ -32,11 +32,13 @@ import { POST as tokenPost } from "@/app/api/auth/google/token/route";
 import { POST as pushSubscribePost } from "@/app/api/push/subscribe/route";
 import { POST as pushBroadcastPost } from "@/app/api/push/broadcast/route";
 import { isHttpsRequest } from "@/lib/server/origin";
+import { hashPassword } from "@/lib/server/auth";
 import { sendWhatsAppGroupMessage } from "@/lib/server/uazapi";
 import {
   buildSupabaseHeaders,
   loadPushSubscriptions,
   loadState,
+  saveManagedUser,
   saveOAuthTokens,
 } from "@/lib/server/store";
 
@@ -47,7 +49,6 @@ describe("North Live API routes integration", () => {
     mockCookieJar.clear();
     process.env.ADMIN_EMAIL = "northcleaningatl@gmail.com";
     process.env.ADMIN_PASSWORD = "test-admin-password";
-    process.env.TEAM_PIN = "team123";
     process.env.SESSION_SECRET = "test-integration-secret";
     process.env.GOOGLE_CLIENT_ID = "test-client-id";
     process.env.GOOGLE_CLIENT_SECRET = "test-client-secret";
@@ -55,6 +56,12 @@ describe("North Live API routes integration", () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     delete process.env.GOOGLE_REFRESH_TOKEN;
     await fs.rm(dataFile, { force: true });
+    await saveManagedUser({
+      email: "equipe@teste.com",
+      passwordHash: hashPassword("team123"),
+      role: "team",
+      createdAt: Date.now(),
+    });
   });
 
   it("rejects unauthenticated requests to /api/live and /api/ops/pay", async () => {
@@ -169,7 +176,7 @@ describe("North Live API routes integration", () => {
     const teamLogin = await loginPost(
       new Request("http://localhost:3000/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email: "equipe", password: "team123" }),
+        body: JSON.stringify({ email: "equipe@teste.com", password: "team123" }),
       }),
     );
     expect(teamLogin.status).toBe(200);
@@ -318,7 +325,7 @@ describe("North Live API routes integration", () => {
     await loginPost(
       new Request("http://localhost:3050/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email: "equipe", password: "team123" }),
+        body: JSON.stringify({ email: "equipe@teste.com", password: "team123" }),
       }),
     );
     const teamRes = await pushBroadcastPost(
@@ -379,11 +386,12 @@ describe("North Live API routes integration", () => {
     await fs.rm(dataFile, { force: true });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     delete process.env.UAZAPI_URL;
     delete process.env.UAZAPI_TOKEN;
     delete process.env.UAZAPI_WHATSAPP_GROUP_ID;
     vi.unstubAllGlobals();
+    await fs.rm(dataFile, { force: true });
   });
 
   it("sends WhatsApp group notice via UAZAPI when /api/push/broadcast is called and handles failures gracefully", async () => {

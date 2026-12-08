@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { setSessionCookie, verifyCredentials } from "@/lib/server/auth";
+import { authenticateUser, setSessionCookie } from "@/lib/server/auth";
 import { isHttpsRequest } from "@/lib/server/origin";
 
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { email?: string; password?: string };
-    const identity = verifyCredentials(body.email || "", body.password || "");
+    const identity = await authenticateUser(body.email || "", body.password || "");
     if (!identity) {
       return NextResponse.json(
         { error: "E-mail ou senha inválidos." },

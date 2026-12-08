@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { UserSession } from "@/lib/north-live/types";
+import { loadManagedUsers } from "./store";
 
 export const SESSION_COOKIE_NAME = "nl_session";
 export const OAUTH_STATE_COOKIE_NAME = "nl_oauth_state";
@@ -117,29 +118,13 @@ export function verifyOAuthStateToken(
 export interface CredentialEnv {
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
-  TEAM_PIN?: string;
-  TEAM_PINS?: string;
-  TEAM_TEST_PIN?: string;
 }
 
-function readTeamPins(env: Record<string, string | undefined>): string[] {
-  const rawSources = [env.TEAM_PIN, env.TEAM_PINS, env.TEAM_TEST_PIN];
-  const pins = new Set<string>();
-  for (const src of rawSources) {
-    if (!src) continue;
-    for (const part of String(src).split(",")) {
-      const trimmed = part.trim();
-      if (trimmed) pins.add(trimmed);
-    }
-  }
-  return [...pins];
-}
-
-export function verifyCredentials(
+export function verifyAdminCredentials(
   emailInput: string,
   secretInput: string,
   env: Record<string, string | undefined> = process.env,
-): { email: string; role: "admin" | "team" } | null {
+): { email: string; role: "admin" } | null {
   const normalizedEmail = String(emailInput || "").trim().toLowerCase();
   const secret = String(secretInput || "");
   if (!secret) return null;
@@ -156,26 +141,62 @@ export function verifyCredentials(
     return { email: adminEmail, role: "admin" };
   }
 
-  const teamPins = readTeamPins(env);
-  const trimmedSecret = secret.trim();
-  if (
-    teamPins.length > 0 &&
-    (normalizedEmail === "equipe" ||
-      normalizedEmail === "team" ||
-      normalizedEmail === "equipe@northcleaningatl.com" ||
-      normalizedEmail === "") &&
-    teamPins.some((pin) => safeEqual(trimmedSecret, pin))
-  ) {
-    return { email: "equipe@northcleaningatl.com", role: "team" };
-  }
-
   return null;
+}
+
+const PASSWORD_SCHEME = "scrypt";
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(password), salt, 64);
+  return `${PASSWORD_SCHEME}$${salt.toString("hex")}$${hash.toString("hex")}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [scheme, saltHex, hashHex] = String(stored || "").split("$");
+  if (scheme !== PASSWORD_SCHEME || !saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  if (expected.length === 0) return false;
+  const actual = crypto.scryptSync(
+    String(password),
+    Buffer.from(saltHex, "hex"),
+    expected.length,
+  );
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+export async function authenticateUser(
+  emailInput: string,
+  passwordInput: string,
+): Promise<{ email: string; role: "admin" | "team" } | null> {
+  const admin = verifyAdminCredentials(emailInput, passwordInput);
+  if (admin) return admin;
+
+  const email = String(emailInput || "").trim().toLowerCase();
+  const password = String(passwordInput || "");
+  if (!email || !password) return null;
+
+  const users = await loadManagedUsers();
+  const user = users.find((u) => u.email === email);
+  if (!user || !verifyPassword(password, user.passwordHash)) return null;
+  return { email: user.email, role: user.role };
 }
 
 export async function getServerSession(): Promise<UserSession | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  const session = verifySessionToken(token);
+  if (!session) return null;
+
+  const adminEmail = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  if (session.email.toLowerCase() !== adminEmail) {
+    const users = await loadManagedUsers();
+    const user = users.find((u) => u.email === session.email.toLowerCase());
+    if (!user) return null;
+    if (user.role !== session.role) return { ...session, role: user.role };
+  }
+
+  return session;
 }
 
 export async function setSessionCookie(

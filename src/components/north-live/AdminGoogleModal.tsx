@@ -12,12 +12,13 @@ import {
   ShieldCheck,
   Smartphone,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import type { PushClientCapabilities } from "@/lib/client/push-client";
 import { useAnimatedModal } from "@/lib/client/use-animated-modal";
 import { formatTime, relativeWhen } from "@/lib/north-live/time";
-import type { RecurringRule } from "@/lib/north-live/types";
+import type { ManagedUserPublic, RecurringRule } from "@/lib/north-live/types";
 import { GoogleLogoIcon } from "./BrandLogo";
 
 interface AdminGoogleModalProps {
@@ -90,8 +91,21 @@ export function AdminGoogleModal({
   const [pwaHintDismissed, setPwaHintDismissed] = useState(false);
   const [hintOffsetX, setHintOffsetX] = useState(0);
   const [hintDismissing, setHintDismissing] = useState(false);
+  const [managedUsers, setManagedUsers] = useState<ManagedUserPublic[]>([]);
+  const [usersBusy, setUsersBusy] = useState(false);
+  const [usersFeedback, setUsersFeedback] = useState<string | null>(null);
+  const [usersFeedbackError, setUsersFeedbackError] = useState(false);
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRole, setNewUserRole] = useState<"team" | "admin">("team");
   const swipeStartRef = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
   const { mounted, closing } = useAnimatedModal(open, onClose);
+
+  useEffect(() => {
+    if (open && role === "admin") {
+      void loadUsers();
+    }
+  }, [open, role]);
 
   useEffect(() => {
     try {
@@ -106,6 +120,78 @@ export function AdminGoogleModal({
   if (!mounted) return null;
 
   const isAdmin = role === "admin";
+
+  async function loadUsers() {
+    try {
+      const res = await fetch("/api/config/users", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as { users?: ManagedUserPublic[] };
+      setManagedUsers(json.users || []);
+    } catch {
+      // Keep the last known list.
+    }
+  }
+
+  async function handleCreateUser(e: React.FormEvent) {
+    e.preventDefault();
+    setUsersBusy(true);
+    setUsersFeedback(null);
+    try {
+      const res = await fetch("/api/config/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: newUserEmail.trim(),
+          password: newUserPassword,
+          role: newUserRole,
+        }),
+      });
+      const json = (await res.json()) as { error?: string; users?: ManagedUserPublic[] };
+      if (!res.ok) {
+        setUsersFeedbackError(true);
+        setUsersFeedback(json.error || "Não foi possível criar o usuário.");
+        return;
+      }
+      setManagedUsers(json.users || []);
+      setNewUserEmail("");
+      setNewUserPassword("");
+      setNewUserRole("team");
+      setUsersFeedbackError(false);
+      setUsersFeedback("Acesso criado com sucesso.");
+    } catch {
+      setUsersFeedbackError(true);
+      setUsersFeedback("Erro de conexão.");
+    } finally {
+      setUsersBusy(false);
+    }
+  }
+
+  async function handleDeleteUser(email: string) {
+    if (!window.confirm(`Remover o acesso de ${email}?`)) return;
+    setUsersBusy(true);
+    setUsersFeedback(null);
+    try {
+      const res = await fetch("/api/config/users", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const json = (await res.json()) as { error?: string; users?: ManagedUserPublic[] };
+      if (!res.ok) {
+        setUsersFeedbackError(true);
+        setUsersFeedback(json.error || "Não foi possível remover.");
+        return;
+      }
+      setManagedUsers(json.users || []);
+      setUsersFeedbackError(false);
+      setUsersFeedback("Acesso removido.");
+    } catch {
+      setUsersFeedbackError(true);
+      setUsersFeedback("Erro de conexão.");
+    } finally {
+      setUsersBusy(false);
+    }
+  }
 
   function dismissPwaHint(direction = 1) {
     setHintDismissing(true);
@@ -511,6 +597,102 @@ export function AdminGoogleModal({
                   </button>
                 </div>
               </div>
+            </section>
+          ) : null}
+
+          {/* Admin-managed user accounts */}
+          {isAdmin ? (
+            <section className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/40 p-3.5 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#0A7A92]" aria-hidden="true" />
+                <h3 className="text-sm font-bold">Usuários com Acesso</h3>
+              </div>
+              <p className="text-xs text-[var(--nl-muted)]">
+                Cada pessoa entra com o próprio e-mail e senha. Só o administrador vê este painel.
+              </p>
+
+              <div className="space-y-1.5">
+                {managedUsers.length === 0 ? (
+                  <p className="text-xs text-[var(--nl-muted)]">
+                    Nenhum usuário cadastrado além do administrador principal.
+                  </p>
+                ) : (
+                  managedUsers.map((u) => (
+                    <div
+                      key={u.email}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-[var(--nl-surface)] border border-[var(--nl-border)] px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <b className="text-xs block truncate">{u.email}</b>
+                        <span className="text-[11px] text-[var(--nl-muted)]">
+                          {u.role === "admin" ? "Administrador" : "Equipe"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={usersBusy}
+                        aria-label={`Remover ${u.email}`}
+                        onClick={() => void handleDeleteUser(u.email)}
+                        className="w-10 h-10 rounded-lg flex items-center justify-center text-[#D93636] hover:bg-[#D93636]/10 disabled:opacity-50"
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <form onSubmit={handleCreateUser} className="space-y-2 pt-1">
+                <input
+                  type="email"
+                  required
+                  autoComplete="off"
+                  placeholder="email@pessoa.com"
+                  value={newUserEmail}
+                  onChange={(e) => setNewUserEmail(e.target.value)}
+                  className="w-full min-h-[42px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    placeholder="Senha (mín. 6)"
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
+                    className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                  />
+                  <select
+                    value={newUserRole}
+                    onChange={(e) =>
+                      setNewUserRole(e.target.value === "admin" ? "admin" : "team")
+                    }
+                    className="w-28 min-h-[42px] px-2 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm"
+                  >
+                    <option value="team">Equipe</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  disabled={usersBusy || !newUserEmail.trim() || newUserPassword.length < 6}
+                  className="w-full min-h-[42px] rounded-xl bg-[#0A7A92] text-white font-semibold text-xs inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  Criar acesso
+                </button>
+              </form>
+
+              {usersFeedback ? (
+                <p
+                  className={`text-xs font-semibold ${
+                    usersFeedbackError ? "text-[#D93636]" : "text-[#0A7A92]"
+                  }`}
+                >
+                  {usersFeedback}
+                </p>
+              ) : null}
             </section>
           ) : null}
 

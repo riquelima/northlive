@@ -16,7 +16,6 @@ Configure as variáveis de ambiente no projeto da Vercel (Preview e Production):
 
 - `ADMIN_EMAIL`
 - `ADMIN_PASSWORD`
-- `TEAM_PIN`
 - `SESSION_SECRET` (chave aleatória forte compartilhada)
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
