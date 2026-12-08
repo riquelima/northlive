@@ -87,7 +87,6 @@ export function AdminGoogleModal({
   const [newTime, setNewTime] = useState("09:00");
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
-  const [noticeAudience, setNoticeAudience] = useState<"team" | "all">("all");
   const [pwaHintDismissed, setPwaHintDismissed] = useState(false);
   const [hintOffsetX, setHintOffsetX] = useState(0);
   const [hintDismissing, setHintDismissing] = useState(false);
@@ -97,7 +96,6 @@ export function AdminGoogleModal({
   const [usersFeedbackError, setUsersFeedbackError] = useState(false);
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
-  const [newUserRole, setNewUserRole] = useState<"team" | "admin">("team");
   const swipeStartRef = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
   const { mounted, closing } = useAnimatedModal(open, onClose);
 
@@ -143,7 +141,6 @@ export function AdminGoogleModal({
         body: JSON.stringify({
           email: newUserEmail.trim(),
           password: newUserPassword,
-          role: newUserRole,
         }),
       });
       const json = (await res.json()) as { error?: string; users?: ManagedUserPublic[] };
@@ -155,7 +152,6 @@ export function AdminGoogleModal({
       setManagedUsers(json.users || []);
       setNewUserEmail("");
       setNewUserPassword("");
-      setNewUserRole("team");
       setUsersFeedbackError(false);
       setUsersFeedback("Acesso criado com sucesso.");
     } catch {
@@ -446,31 +442,6 @@ export function AdminGoogleModal({
                   className="w-full px-3 py-2.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base resize-none"
                 />
 
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setNoticeAudience("all")}
-                    className={`min-h-[38px] rounded-xl text-xs font-semibold border nl-tap ${
-                      noticeAudience === "all"
-                        ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
-                        : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-muted)]"
-                    }`}
-                  >
-                    Equipe + Admin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNoticeAudience("team")}
-                    className={`min-h-[38px] rounded-xl text-xs font-semibold border nl-tap ${
-                      noticeAudience === "team"
-                        ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
-                        : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-muted)]"
-                    }`}
-                  >
-                    Somente Equipe
-                  </button>
-                </div>
-
                 <button
                   type="button"
                   disabled={busy || !noticeMessage.trim()}
@@ -482,7 +453,7 @@ export function AdminGoogleModal({
                       const res = await onSendBroadcast({
                         title: noticeTitle.trim(),
                         message: noticeMessage.trim(),
-                        audience: noticeAudience,
+                        audience: "all",
                       });
                       setNoticeTitle("");
                       setNoticeMessage("");
@@ -625,7 +596,7 @@ export function AdminGoogleModal({
                       <div className="min-w-0">
                         <b className="text-xs block truncate">{u.email}</b>
                         <span className="text-[11px] text-[var(--nl-muted)]">
-                          {u.role === "admin" ? "Administrador" : "Equipe"}
+                          Acesso completo
                         </span>
                       </div>
                       <button
@@ -663,16 +634,6 @@ export function AdminGoogleModal({
                     onChange={(e) => setNewUserPassword(e.target.value)}
                     className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
                   />
-                  <select
-                    value={newUserRole}
-                    onChange={(e) =>
-                      setNewUserRole(e.target.value === "admin" ? "admin" : "team")
-                    }
-                    className="w-28 min-h-[42px] px-2 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm"
-                  >
-                    <option value="team">Equipe</option>
-                    <option value="admin">Admin</option>
-                  </select>
                 </div>
                 <button
                   type="submit"

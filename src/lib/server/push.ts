@@ -1,7 +1,7 @@
 import { sendNotification, setVapidDetails } from "web-push";
 import { ALERT_KIND_META } from "@/lib/north-live/schedule-engine";
 import { etParts, formatTime } from "@/lib/north-live/time";
-import type { ParsedMessage, PushSubscriptionRecord } from "@/lib/north-live/types";
+import type { ParsedMessage } from "@/lib/north-live/types";
 import { deletePushSubscription, loadPushSubscriptions } from "./store";
 
 export interface PushNotificationPayload {
@@ -10,7 +10,6 @@ export interface PushNotificationPayload {
   url: string;
   tag: string;
   badgeCount?: number;
-  adminOnly?: boolean;
 }
 
 let vapidInitialized = false;
@@ -105,7 +104,6 @@ export function buildPushPayloadsForNewMessages(
       body: detail || "Toque para ver detalhes no North Live.",
       url: `/?tab=${targetTab}`,
       tag: `nl-alert-${msg.id}`,
-      adminOnly: meta.tab === "p",
     });
   }
 
@@ -114,16 +112,12 @@ export function buildPushPayloadsForNewMessages(
 
 export async function dispatchPushNotifications(
   payloads: PushNotificationPayload[],
-  audienceFilter?: (sub: PushSubscriptionRecord) => boolean,
 ): Promise<{ sent: number; failed: number; totalTargets: number }> {
   if (payloads.length === 0 || !ensureVapidConfigured()) {
     return { sent: 0, failed: 0, totalTargets: 0 };
   }
 
-  const allSubscriptions = await loadPushSubscriptions();
-  const baseSubscriptions = audienceFilter
-    ? allSubscriptions.filter(audienceFilter)
-    : allSubscriptions;
+  const baseSubscriptions = await loadPushSubscriptions();
   if (baseSubscriptions.length === 0) {
     return { sent: 0, failed: 0, totalTargets: 0 };
   }
@@ -132,13 +126,10 @@ export async function dispatchPushNotifications(
   let failed = 0;
 
   for (const payload of payloads) {
-    const targetSubs = payload.adminOnly
-      ? baseSubscriptions.filter((sub) => sub.userRole === "admin")
-      : baseSubscriptions;
+    const targetSubs = baseSubscriptions;
     if (targetSubs.length === 0) continue;
 
-    const { adminOnly: _adminOnly, ...wirePayload } = payload;
-    const encoded = JSON.stringify(wirePayload);
+    const encoded = JSON.stringify(payload);
     await Promise.allSettled(
       targetSubs.map(async (sub) => {
         try {

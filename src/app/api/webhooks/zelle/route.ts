@@ -113,18 +113,14 @@ export async function POST(request: Request) {
 
   if (inserted) {
     emitRealtimeEvent("alert", `Zelle ${msg.amt || ""} · ${msg.cu}`);
-    await dispatchPushNotifications(
-      [
-        {
-          title: `Pagamento Zelle recebido: ${msg.cu}`,
-          body: [msg.amt, "Zelle automático (BofA / n8n)"].filter(Boolean).join(" · "),
-          url: "/?tab=pag",
-          tag: `nl-zelle-${msgId}`,
-          adminOnly: true,
-        },
-      ],
-      (sub) => sub.userRole === "admin",
-    ).catch(() => undefined);
+    await dispatchPushNotifications([
+      {
+        title: `Pagamento Zelle recebido: ${msg.cu}`,
+        body: [msg.amt, "Zelle automático (BofA / n8n)"].filter(Boolean).join(" · "),
+        url: "/?tab=pag",
+        tag: `nl-zelle-${msgId}`,
+      },
+    ]).catch(() => undefined);
   }
 
   return NextResponse.json({ ok: true, id: msgId, inserted, cu: msg.cu, amt: msg.amt });

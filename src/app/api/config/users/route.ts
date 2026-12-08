@@ -36,11 +36,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     email?: string;
     password?: string;
-    role?: string;
   };
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
-  const role = body.role === "admin" ? "admin" : "team";
 
   if (!EMAIL_RX.test(email)) {
     return NextResponse.json({ error: "Informe um e-mail válido." }, { status: 400 });
@@ -70,7 +68,7 @@ export async function POST(request: Request) {
   await saveManagedUser({
     email,
     passwordHash: hashPassword(password),
-    role,
+    role: "admin",
     createdAt: Date.now(),
   });
 

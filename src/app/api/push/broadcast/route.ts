@@ -61,17 +61,14 @@ export async function POST(request: Request) {
     emitRealtimeEvent("alert", title);
 
     const [pushRes, whatsappRes] = await Promise.all([
-      dispatchPushNotifications(
-        [
-          {
-            title,
-            body: message,
-            url: "/?tab=alertas",
-            tag: noticeId,
-          },
-        ],
-        audience === "team" ? (sub) => sub.userRole === "team" : undefined,
-      ),
+      dispatchPushNotifications([
+        {
+          title,
+          body: message,
+          url: "/?tab=alertas",
+          tag: noticeId,
+        },
+      ]),
       sendWhatsAppGroupMessage({ title, message }),
     ]);
 
