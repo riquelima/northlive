@@ -23,9 +23,11 @@ export async function GET(request: Request) {
   let state = await loadState();
   const tokens = await loadOAuthTokens();
   const hasGmailToken = Boolean(tokens?.refreshToken);
+  const isAdmin = session.role === "admin";
 
   if (
     autoPoll &&
+    isAdmin &&
     hasGmailToken &&
     !shouldSkipAutoPoll(state)
   ) {
@@ -36,7 +38,6 @@ export async function GET(request: Request) {
   }
 
   const built = buildSchedule(state.messages, state.recurring, Date.now());
-  const isAdmin = session.role === "admin";
   const origin = getRequestOrigin(request);
   const oauth = getGoogleOAuthConfig(origin);
   const storageMode =
@@ -47,11 +48,11 @@ export async function GET(request: Request) {
   return NextResponse.json({
     user: { email: session.email, role: session.role },
     gmailConnected: hasGmailToken || state.gmailConnected,
-    gmailEmail: tokens?.email || state.gmailEmail,
+    gmailEmail: isAdmin ? tokens?.email || state.gmailEmail : null,
     lastSyncAt: state.lastSyncAt,
     lastFullSyncAt: state.lastFullSyncAt,
     lastSyncStatus: state.lastSyncStatus,
-    lastSyncError: state.lastSyncError,
+    lastSyncError: isAdmin ? state.lastSyncError : null,
     oauthConfigured: oauth.configured,
     oauthRedirectUri: oauth.redirectUri,
     storageMode,

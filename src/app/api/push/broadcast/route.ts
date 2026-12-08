@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { withAnnouncementIcon } from "@/lib/north-live/notification-copy";
 import type { ParsedMessage } from "@/lib/north-live/types";
 import { getServerSession } from "@/lib/server/auth";
 import { dispatchPushNotifications } from "@/lib/server/push";
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
 
     const title =
       String(body.title || "").trim().slice(0, 80) || "Aviso da North Cleaning";
+    const pushTitle = withAnnouncementIcon(title);
     const audience = body.audience === "team" ? "team" : "all";
     const now = Date.now();
     const noticeId = `notice-${now}-${crypto.randomBytes(3).toString("hex")}`;
@@ -63,7 +65,7 @@ export async function POST(request: Request) {
     const [pushRes, whatsappRes] = await Promise.all([
       dispatchPushNotifications([
         {
-          title,
+          title: pushTitle,
           body: message,
           url: "/?tab=alertas",
           tag: noticeId,

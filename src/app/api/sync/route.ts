@@ -9,6 +9,12 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+  if (session.role !== "admin") {
+    return NextResponse.json(
+      { error: "Acesso restrito ao administrador." },
+      { status: 403 },
+    );
+  }
 
   try {
     const body = (await request.json().catch(() => ({}))) as { full?: boolean };

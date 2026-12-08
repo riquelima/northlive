@@ -198,7 +198,7 @@ function SwipeableAlertCard({
                 href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(item.id)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
+            className="inline-flex items-center gap-1 min-h-[44px] text-[#0A7A92] dark:text-[#46D3EC]"
               >
                 <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                 Ver e-mail
@@ -209,7 +209,7 @@ function SwipeableAlertCard({
                 href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(item.b)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 min-h-[34px] text-[#0A7A92] dark:text-[#46D3EC]"
+                className="inline-flex items-center gap-1 min-h-[44px] text-[#0A7A92] dark:text-[#46D3EC]"
               >
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 Booking #{item.b}
@@ -295,7 +295,7 @@ export function AlertsAndPaymentsView({
               {formatUsd(dailyTotals.total)}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10 text-center">
+          <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10 text-center">
             <div className="rounded-xl bg-white/5 px-2 py-2">
               <span className="block text-[11px] text-[#B3C8D1]">Square</span>
               <span className="block text-sm font-bold tabular-nums mt-0.5">
@@ -308,7 +308,7 @@ export function AlertsAndPaymentsView({
                 {formatUsd(dailyTotals.venmo)}
               </span>
             </div>
-            <div className="rounded-xl bg-white/5 px-2 py-2">
+            <div className="rounded-xl bg-white/5 px-2 py-2 col-span-2 min-[400px]:col-span-1">
               <span className="block text-[11px] text-[#B3C8D1]">Zelle</span>
               <span className="block text-sm font-bold tabular-nums mt-0.5">
                 {formatUsd(dailyTotals.zelle)}
@@ -318,42 +318,27 @@ export function AlertsAndPaymentsView({
         </div>
       ) : null}
 
-      {/* Filter Chips */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        <button
-          type="button"
-          aria-pressed={selectedKind === "all"}
-          onClick={() => setSelectedKind("all")}
-          className={`flex-none min-h-[38px] px-3.5 rounded-full text-xs font-semibold border nl-tap ${
-            selectedKind === "all"
-              ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
-              : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
-          }`}
-        >
-          Todos {items.length}
-        </button>
+      {/* Compact native filter for narrow phones; scrollable chips at wider widths */}
+      <label htmlFor={`alert-kind-filter-${mode}`} className="sr-only">
+        Filtrar {mode === "alertas" ? "alertas" : "pagamentos"} por tipo
+      </label>
+      <select
+        id={`alert-kind-filter-${mode}`}
+        value={selectedKind}
+        onChange={(e) => setSelectedKind(e.target.value as "all" | MessageKind)}
+        className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm"
+      >
+        <option value="all">Todos · {items.length}</option>
         {distinctKinds.map((kind) => {
           const meta = ALERT_KIND_META[kind];
-          if (!meta) return null;
-          const count = items.filter((i) => i.k === kind).length;
-          const active = selectedKind === kind;
+          const count = items.filter((item) => item.k === kind).length;
           return (
-            <button
-              key={kind}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSelectedKind(active ? "all" : kind)}
-              className={`flex-none min-h-[38px] px-3.5 rounded-full text-xs font-semibold border nl-tap whitespace-nowrap ${
-                active
-                  ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
-                  : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
-              }`}
-            >
-              {meta.label} {count}
-            </button>
+            <option key={kind} value={kind}>
+              {meta?.label || kind} · {count}
+            </option>
           );
         })}
-      </div>
+      </select>
 
       {/* Items List */}
       {!visibleItems.length ? (

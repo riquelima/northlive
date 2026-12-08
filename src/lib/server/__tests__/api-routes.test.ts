@@ -27,15 +27,22 @@ import { POST as payPost } from "@/app/api/ops/pay/route";
 import { POST as hidePost } from "@/app/api/ops/hide/route";
 import { POST as teamsPost } from "@/app/api/config/teams/route";
 import { POST as recurringPost } from "@/app/api/config/recurring/route";
+import { POST as usersPost } from "@/app/api/config/users/route";
+import { POST as syncPost } from "@/app/api/sync/route";
 import { POST as exportEnvPost } from "@/app/api/auth/google/export-env/route";
 import { POST as tokenPost } from "@/app/api/auth/google/token/route";
 import { POST as pushSubscribePost } from "@/app/api/push/subscribe/route";
 import { POST as pushBroadcastPost } from "@/app/api/push/broadcast/route";
 import { isHttpsRequest } from "@/lib/server/origin";
-import { hashPassword } from "@/lib/server/auth";
+import {
+  SESSION_COOKIE_NAME,
+  createSessionToken,
+  hashPassword,
+} from "@/lib/server/auth";
 import { sendWhatsAppGroupMessage } from "@/lib/server/uazapi";
 import {
   buildSupabaseHeaders,
+  loadManagedUsers,
   loadPushSubscriptions,
   loadState,
   saveManagedUser,
@@ -199,6 +206,92 @@ describe("North Live API routes integration", () => {
       }),
     );
     expect(tokenRes.status).toBe(403);
+  });
+
+  it("keeps the Gmail integration exclusive to the configured admin", async () => {
+    await saveOAuthTokens({
+      email: "contact@northcleaningatl.com",
+      clientId: "test-client-id",
+      refreshToken: "1//admin-only-token",
+      accessToken: null,
+      expiresAt: null,
+      scope: null,
+      updatedAt: Date.now(),
+    });
+
+    const adminLogin = await loginPost(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "northcleaningatl@gmail.com",
+          password: "test-admin-password",
+        }),
+      }),
+    );
+    expect(adminLogin.status).toBe(200);
+
+    const createRes = await usersPost(
+      new Request("http://localhost:3000/api/config/users", {
+        method: "POST",
+        body: JSON.stringify({ email: "nova@teste.com", password: "senha123" }),
+      }),
+    );
+    expect(createRes.status).toBe(200);
+    const created = (await loadManagedUsers()).find((u) => u.email === "nova@teste.com");
+    expect(created?.role).toBe("team");
+
+    const newUserLogin = await loginPost(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "nova@teste.com", password: "senha123" }),
+      }),
+    );
+    expect(newUserLogin.status).toBe(200);
+
+    const syncRes = await syncPost(
+      new Request("http://localhost:3000/api/sync", {
+        method: "POST",
+        body: JSON.stringify({ full: false }),
+      }),
+    );
+    expect(syncRes.status).toBe(403);
+
+    const teamLive = (await (
+      await liveGet(new Request("http://localhost:3000/api/live?poll=1"))
+    ).json()) as { user: { role: string }; gmailEmail: string | null };
+    expect(teamLive.user.role).toBe("team");
+    expect(teamLive.gmailEmail).toBeNull();
+
+    // A legacy stored admin role is downgraded for managed accounts.
+    await saveManagedUser({
+      email: "antigo@teste.com",
+      passwordHash: hashPassword("senha123"),
+      role: "admin",
+      createdAt: Date.now(),
+    });
+    mockCookieJar.set(
+      SESSION_COOKIE_NAME,
+      createSessionToken({ email: "antigo@teste.com", role: "admin" }),
+    );
+    const legacySession = (await (
+      await sessionGet(new Request("http://localhost:3000/api/auth/session"))
+    ).json()) as { user: { role: string } };
+    expect(legacySession.user.role).toBe("team");
+
+    await loginPost(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "northcleaningatl@gmail.com",
+          password: "test-admin-password",
+        }),
+      }),
+    );
+    const adminLive = (await (
+      await liveGet(new Request("http://localhost:3000/api/live"))
+    ).json()) as { user: { role: string }; gmailEmail: string | null };
+    expect(adminLive.user.role).toBe("admin");
+    expect(adminLive.gmailEmail).toBe("contact@northcleaningatl.com");
   });
 
   it("allows admin to export GOOGLE_REFRESH_TOKEN snippet and detects HTTP vs HTTPS origin", async () => {

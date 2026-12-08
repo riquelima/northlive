@@ -292,6 +292,13 @@ export function buildSchedule(
         d: msg.d || "",
         rt: msg.rt,
         amt: msg.amt || "",
+        day: msg.bk?.day,
+        st: msg.bk?.st,
+        sv: msg.bk?.sv,
+        pr: msg.bk?.pr,
+        prev: msg.prev,
+        pst: msg.pst,
+        next: msg.next,
       });
     }
   }

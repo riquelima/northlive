@@ -184,7 +184,7 @@ export function AgendaView({
   return (
     <div className="space-y-3.5">
       {/* Summary KPI tiles */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar snap-x snap-proximity scroll-px-3 pb-0.5">
         {tiles
           .filter((t) => t.key === "all" || t.count > 0 || filterStatus === t.key)
           .map((tile) => {
@@ -200,7 +200,7 @@ export function AgendaView({
                   )
                 }
                 style={{ borderLeftColor: tile.hex, borderColor: active ? tile.hex : undefined }}
-                className={`flex-none min-w-[92px] min-h-[56px] px-3 py-2 rounded-2xl border border-[var(--nl-border)] border-l-[5px] text-left nl-tap ${
+                className={`flex-none min-w-[92px] min-h-[56px] px-3 py-2 rounded-2xl border border-[var(--nl-border)] border-l-[5px] text-left snap-start nl-tap ${
                   active
                     ? "bg-[var(--nl-surface-muted)] shadow-sm"
                     : "bg-[var(--nl-surface)]"
@@ -241,12 +241,12 @@ export function AgendaView({
         </div>
 
         {teamFilterOptions.length > 1 ? (
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar snap-x snap-proximity scroll-px-3 pb-0.5">
             <button
               type="button"
               aria-pressed={selectedTeam === "all"}
               onClick={() => setSelectedTeam("all")}
-              className={`flex-none min-h-[34px] px-3 rounded-full text-xs font-semibold border nl-tap whitespace-nowrap ${
+                className={`flex-none min-h-[44px] px-3 rounded-full text-xs font-semibold border snap-start nl-tap whitespace-nowrap ${
                 selectedTeam === "all"
                   ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
                   : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
@@ -262,7 +262,7 @@ export function AgendaView({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedTeam(active ? "all" : teamLabel)}
-                  className={`flex-none min-h-[34px] px-3 rounded-full text-xs font-semibold border nl-tap whitespace-nowrap ${
+                  className={`flex-none min-h-[44px] px-3 rounded-full text-xs font-semibold border snap-start nl-tap whitespace-nowrap ${
                     active
                       ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
                       : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
@@ -350,36 +350,35 @@ export function AgendaView({
                   onClick={() => setExpandedKey(isExpanded ? null : o.k)}
                   className="w-full text-left p-3.5 active:bg-[var(--nl-surface-muted)]/70 nl-tap"
                 >
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-baseline gap-3 min-w-0">
-                      <span className="text-[18px] font-extrabold tabular-nums whitespace-nowrap text-[var(--nl-ink)]">
-                        {formatTime(o.st)}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[16px] font-bold leading-snug truncate">
-                          {o.cu || `Booking #${o.id}`}
-                        </div>
-                        <div className="text-[13px] text-[var(--nl-muted)] flex flex-wrap items-center gap-1.5">
-                          <span className="truncate">{whoText}</span>
-                          {o.rec || o.src === "projected" || o.src === "post" ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#0EC0E0]/15 text-[#086A80] dark:text-[#46D3EC] text-[11px] font-semibold">
-                              <Sparkles className="w-3 h-3" aria-hidden="true" />
-                              {o.src === "post"
-                                ? "adiada"
-                                : o.src === "projected"
-                                  ? o.fq || "recorrente"
-                                  : "recorrente fixa"}
-                            </span>
-                          ) : null}
-                        </div>
+                  <div className="nl-booking-summary flex items-start justify-between gap-2.5 max-[459px]:grid max-[459px]:grid-cols-[auto_minmax(0,1fr)] max-[459px]:gap-x-2 max-[459px]:gap-y-1">
+                    <span className="nl-booking-time text-[18px] font-extrabold tabular-nums whitespace-nowrap text-[var(--nl-ink)] max-[459px]:col-start-1 max-[459px]:row-start-1">
+                      {formatTime(o.st)}
+                    </span>
+
+                    <div className="nl-booking-identity min-w-0 flex-1 max-[459px]:col-span-2 max-[459px]:row-start-2">
+                      <div className="nl-booking-customer text-[16px] font-bold leading-snug break-words">
+                        {o.cu || `Booking #${o.id}`}
+                      </div>
+                      <div className="nl-booking-cleaners text-[13px] text-[var(--nl-muted)] flex flex-wrap items-center gap-1.5">
+                        <span className="min-w-0 break-words">{whoText}</span>
+                        {o.rec || o.src === "projected" || o.src === "post" ? (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#0EC0E0]/15 text-[#086A80] dark:text-[#46D3EC] text-[11px] font-semibold break-words">
+                            <Sparkles className="w-3 h-3 flex-none" aria-hidden="true" />
+                            {o.src === "post"
+                              ? "adiada"
+                              : o.src === "projected"
+                                ? o.fq || "recorrente"
+                                : "recorrente fixa"}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 
                     <div
                       style={{ backgroundColor: meta.hex }}
-                      className="flex-none rounded-xl px-2.5 py-1.5 text-white text-center shadow-xs"
+                      className="nl-booking-status flex-none rounded-xl px-2.5 py-1.5 text-white text-center shadow-xs max-[459px]:col-start-2 max-[459px]:row-start-1 max-[459px]:justify-self-end max-[459px]:px-2"
                     >
-                      <span className="block text-[12px] font-bold leading-tight whitespace-nowrap">
+                      <span className="block text-[12px] font-bold leading-tight whitespace-nowrap max-[459px]:text-[11px]">
                         {meta.label}
                       </span>
                       {subText ? (
@@ -394,11 +393,11 @@ export function AgendaView({
                   {(pay || (s.st === "done" && !/\bcc\b/i.test(o.pm || "")) || s.ps.length > 0) && (
                     <div className="mt-2.5 pt-2 border-t border-[var(--nl-border)]/70 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px]">
                       {pay ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg font-semibold bg-[#1F9D5A]/15 text-[#147A43] dark:text-[#5BE397]">
+                        <span className="inline-flex max-w-full min-w-0 items-center whitespace-normal break-words px-2 py-0.5 rounded-lg font-semibold bg-[#1F9D5A]/15 text-[#147A43] dark:text-[#5BE397]">
                           Cliente pagou {paySummary}
                         </span>
                       ) : s.st === "done" && !/\bcc\b/i.test(o.pm || "") ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg font-semibold bg-[#E2701A]/15 text-[#B5540E] dark:text-[#FF9E57]">
+                        <span className="inline-flex max-w-full min-w-0 items-center whitespace-normal break-words px-2 py-0.5 rounded-lg font-semibold bg-[#E2701A]/15 text-[#B5540E] dark:text-[#FF9E57]">
                           Ainda sem pagamento registrado
                         </span>
                       ) : null}

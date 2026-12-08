@@ -357,3 +357,120 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+.nl-shell-gutter {
+  padding-inline: 1rem;
+}
+
+.nl-header-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nl-header-title,
+.nl-tab-label {
+  white-space: nowrap;
+}
+
+.nl-header-live {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.nl-day-strip {
+  scroll-padding-inline: 0.75rem;
+  scroll-snap-type: x proximity;
+}
+
+.nl-day-item {
+  scroll-snap-align: start;
+}
+
+.nl-tab-label {
+  line-height: 1.15;
+}
+
+@media (max-width: 419px) {
+  .nl-shell-gutter {
+    padding-inline: 0.75rem;
+  }
+
+  .nl-header-row {
+    gap: 0.5rem;
+  }
+
+  .nl-header-brand {
+    gap: 0.5rem;
+  }
+
+  .nl-brand-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .nl-header-title {
+    font-size: 1.125rem;
+  }
+
+  .nl-header-live {
+    font-size: 0.625rem;
+  }
+
+  .nl-header-actions {
+    gap: 0.25rem;
+  }
+
+  .nl-tab-button {
+    padding-inline: 2px;
+  }
+
+  .nl-tab-label {
+    font-size: 10px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 430px) {
+  .nl-app-shell {
+    padding-inline: max(12px, env(safe-area-inset-left, 0px))
+      max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  .nl-app-header {
+    padding-top: max(4px, env(safe-area-inset-top, 0px));
+    padding-bottom: 6px;
+  }
+
+  .nl-day-strip {
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .nl-day-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 6px;
+    min-width: 82px;
+    min-height: 42px;
+    padding: 4px 8px;
+  }
+
+  .nl-day-label {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+
+  .nl-day-count {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+    font-size: 16px;
+  }
+
+  .nl-day-caption {
+    display: none;
+  }
+}

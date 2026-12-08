@@ -28,7 +28,7 @@ describe("buildPushPayloadsForNewMessages", () => {
     const payloads = buildPushPayloadsForNewMessages(oldMessages, false, nowMs);
     expect(payloads).toHaveLength(1);
     expect(payloads[0]).toMatchObject({
-      title: "North Live sincronizado",
+      title: "✅ North Live pronto",
       url: "/?tab=agenda",
       tag: "north-live-seed",
     });
@@ -101,31 +101,32 @@ describe("buildPushPayloadsForNewMessages", () => {
 
     const canc = payloads.find((p) => p.tag === "nl-alert-m-canc");
     expect(canc).toBeDefined();
-    expect(canc?.title).toBe("Cancelada: Ana Costa");
+    expect(canc?.title).toBe("❌ Reserva cancelada · Ana Costa");
     expect(canc?.url).toBe("/?tab=alertas");
 
     const otw = payloads.find((p) => p.tag === "nl-status-m-otw");
     expect(otw).toBeDefined();
-    expect(otw?.title).toBe("Maria está a caminho");
+    expect(otw?.title).toBe("🚗 Maria está a caminho");
     expect(otw?.url).toBe("/?tab=agenda");
 
     const clockIn = payloads.find((p) => p.tag === "nl-status-m-in");
-    expect(clockIn?.title).toBe("Paula chegou na casa");
+    expect(clockIn?.title).toBe("🏠 Paula chegou");
     expect(clockIn?.url).toBe("/?tab=agenda");
 
     const clockOut = payloads.find((p) => p.tag === "nl-status-m-out");
-    expect(clockOut?.title).toBe("Sofia finalizou a limpeza");
+    expect(clockOut?.title).toBe("✅ Sofia finalizou");
     expect(clockOut?.url).toBe("/?tab=agenda");
 
     const rcv = payloads.find((p) => p.tag === "nl-alert-m-rcv");
     expect(rcv).toBeDefined();
-    expect(rcv?.title).toBe("Pagamento recebido: Venmo Payment");
+    expect(rcv?.title).toBe("✅ Pagamento recebido");
     expect(rcv?.body).toContain("$220.00");
     expect(rcv?.url).toBe("/?tab=pag");
 
     const rev = payloads.find((p) => p.tag === "nl-alert-m-rev");
     expect(rev).toBeDefined();
-    expect(rev?.title).toBe("Review: Emily Ross");
+    expect(rev?.title).toBe("⭐ Avaliação · Emily Ross");
+    expect(rev?.body).toContain("Spotless home!");
     expect(rev?.url).toBe("/?tab=rev");
   });
 });

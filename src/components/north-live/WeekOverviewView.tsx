@@ -105,9 +105,11 @@ export function WeekOverviewView({
 
   return (
     <div className="space-y-3.5">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2 max-[399px]:flex-col">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">Visão da Semana</h2>
+          <h2 className="text-xl font-bold tracking-tight max-[399px]:whitespace-nowrap">
+            Visão da Semana
+          </h2>
           <p className="text-xs text-[var(--nl-muted)] mt-0.5">
             Todos os agendamentos confirmados, recorrências e adiamentos da semana.
           </p>
@@ -117,7 +119,7 @@ export function WeekOverviewView({
           <button
             type="button"
             onClick={() => setRangeMode("calendar")}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold nl-tap ${
+            className={`min-h-[44px] px-3 rounded-lg text-[11px] font-bold nl-tap ${
               rangeMode === "calendar"
                 ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
                 : "text-[var(--nl-muted)]"
@@ -128,7 +130,7 @@ export function WeekOverviewView({
           <button
             type="button"
             onClick={() => setRangeMode("rolling")}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold nl-tap ${
+            className={`min-h-[44px] px-3 rounded-lg text-[11px] font-bold nl-tap ${
               rangeMode === "rolling"
                 ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
                 : "text-[var(--nl-muted)]"
@@ -141,7 +143,7 @@ export function WeekOverviewView({
 
       {/* Week Hero KPI */}
       <div className="rounded-2xl bg-[#0A2E3C] text-white p-4 shadow-md border border-[#1D6480]/50">
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-white/5 px-2 py-2.5">
             <span className="block text-[11px] text-[#B3C8D1]">Limpezas</span>
             <b className="block text-xl font-extrabold tabular-nums mt-0.5 text-[#0EC0E0]">
@@ -163,7 +165,7 @@ export function WeekOverviewView({
               </b>
             </div>
           )}
-          <div className="rounded-xl bg-white/5 px-2 py-2.5">
+          <div className="rounded-xl bg-white/5 px-2 py-2.5 col-span-2 min-[400px]:col-span-1">
             <span className="block text-[11px] text-[#B3C8D1]">Sem cleaner</span>
             <b
               className={`block text-xl font-extrabold tabular-nums mt-0.5 ${
@@ -195,7 +197,7 @@ export function WeekOverviewView({
               <button
                 type="button"
                 onClick={() => onSelectDay(dayKey)}
-                className="w-full px-3.5 py-2.5 bg-[var(--nl-surface-muted)]/60 border-b border-[var(--nl-border)] flex items-center justify-between gap-2 text-left nl-tap"
+                className="w-full min-h-[44px] px-3.5 py-2.5 bg-[var(--nl-surface-muted)]/60 border-b border-[var(--nl-border)] flex items-center justify-between gap-2 text-left nl-tap"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <CalendarRange
@@ -246,47 +248,45 @@ export function WeekOverviewView({
                         key={o.k}
                         type="button"
                         onClick={() => onSelectDay(dayKey)}
-                        className="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--nl-surface-muted)]/50 nl-tap"
+                        className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--nl-surface-muted)]/50 nl-tap max-[399px]:grid max-[399px]:grid-cols-[8px_auto_minmax(0,1fr)] max-[399px]:gap-x-2 max-[399px]:gap-y-1"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            style={{ backgroundColor: meta.hex }}
-                            className="w-2 h-2 rounded-full flex-none"
-                          />
-                          <span className="text-xs font-extrabold tabular-nums whitespace-nowrap w-[58px] flex-none">
-                            {formatTime(o.st)}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-[13px] font-bold truncate flex items-center gap-1">
-                              <span className="truncate">
-                                {o.cu || `Booking #${o.id}`}
+                        <span
+                          style={{ backgroundColor: meta.hex }}
+                          className="w-2 h-2 rounded-full flex-none max-[399px]:col-start-1 max-[399px]:row-start-1"
+                        />
+                        <span className="text-xs font-extrabold tabular-nums whitespace-nowrap w-[58px] flex-none max-[399px]:col-start-2 max-[399px]:row-start-1">
+                          {formatTime(o.st)}
+                        </span>
+                        <div className="nl-week-identity min-w-0 max-[399px]:col-span-3 max-[399px]:row-start-2">
+                          <div className="text-[13px] font-bold leading-snug flex items-start gap-1">
+                            <span className="min-w-0 break-words">
+                              {o.cu || `Booking #${o.id}`}
+                            </span>
+                            {o.rec ? (
+                              <Sparkles
+                                className="w-3 h-3 text-[#0EC0E0] flex-none"
+                                aria-label="Recorrente"
+                              />
+                            ) : null}
+                          </div>
+                          <div className="text-[11px] text-[var(--nl-muted)] flex items-center gap-1">
+                            {unassigned ? (
+                              <span className="text-[#E2701A] font-semibold min-w-0 break-words">
+                                Sem cleaner atribuída
                               </span>
-                              {o.rec ? (
-                                <Sparkles
-                                  className="w-3 h-3 text-[#0EC0E0] flex-none"
-                                  aria-label="Recorrente"
-                                />
-                              ) : null}
-                            </div>
-                            <div className="text-[11px] text-[var(--nl-muted)] truncate flex items-center gap-1">
-                              {unassigned ? (
-                                <span className="text-[#E2701A] font-semibold">
-                                  Sem cleaner atribuída
+                            ) : (
+                              <>
+                                <UserCheck className="w-3 h-3 flex-none" />
+                                <span className="min-w-0 break-words">
+                                  {cleaners.join(", ")}
                                 </span>
-                              ) : (
-                                <>
-                                  <UserCheck className="w-3 h-3 flex-none" />
-                                  <span className="truncate">
-                                    {cleaners.join(", ")}
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                              </>
+                            )}
                           </div>
                         </div>
 
                         {isAdmin && o.to ? (
-                          <span className="text-xs font-bold tabular-nums text-[var(--nl-ink)] flex-none">
+                          <span className="text-xs font-bold tabular-nums text-[var(--nl-ink)] flex-none max-[399px]:col-start-3 max-[399px]:row-start-1">
                             {o.to}
                           </span>
                         ) : null}

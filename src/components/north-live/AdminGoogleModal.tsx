@@ -45,6 +45,7 @@ interface AdminGoogleModalProps {
   onTriggerFullSync: () => Promise<void>;
   onDisconnectGmail: () => Promise<void>;
   onSaveRecurring: (items: RecurringRule[]) => Promise<void>;
+  onOpenTeams: () => void;
   onLogout: () => Promise<void>;
 }
 
@@ -76,6 +77,7 @@ export function AdminGoogleModal({
   onTriggerFullSync,
   onDisconnectGmail,
   onSaveRecurring,
+  onOpenTeams,
   onLogout,
 }: AdminGoogleModalProps) {
   const [busy, setBusy] = useState(false);
@@ -362,7 +364,7 @@ export function AdminGoogleModal({
                 </a>
 
                 {gmailConnected ? (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
                     <button
                       type="button"
                       disabled={busy}
@@ -407,6 +409,31 @@ export function AdminGoogleModal({
             </section>
           ) : null}
 
+          {/* Team assignment (moved out of the header) */}
+          {isAdmin ? (
+            <section className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/40 p-3.5 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-[#0A2E3C] text-[#0EC0E0] flex items-center justify-center flex-none">
+                  <Users className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold leading-tight">Equipes & Escalas</h3>
+                  <p className="text-[11.5px] text-[var(--nl-muted)]">
+                    Defina a equipe de cada cleaner e revise as rotas da semana.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenTeams}
+                className="w-full min-h-[44px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] font-semibold text-xs inline-flex items-center justify-center gap-1.5 nl-tap"
+              >
+                <Users className="w-4 h-4" aria-hidden="true" />
+                Configurar equipes
+              </button>
+            </section>
+          ) : null}
+
           {/* Broadcast Notification Post to Team */}
           {isAdmin ? (
             <section className="rounded-2xl border border-[#0EC0E0]/35 bg-[#0EC0E0]/8 p-3.5 space-y-2.5">
@@ -431,7 +458,7 @@ export function AdminGoogleModal({
                   value={noticeTitle}
                   onChange={(e) => setNoticeTitle(e.target.value)}
                   placeholder="Título (opcional · ex.: Atenção na rota)"
-                  className="w-full min-h-[42px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
                 />
                 <textarea
                   rows={2}
@@ -523,7 +550,7 @@ export function AdminGoogleModal({
                           setBusy(false);
                         }
                       }}
-                      className="w-10 h-10 rounded-lg flex items-center justify-center text-[#D93636] hover:bg-[#D93636]/10"
+                      className="w-11 h-11 rounded-lg flex items-center justify-center text-[#D93636] hover:bg-[#D93636]/10"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -537,13 +564,13 @@ export function AdminGoogleModal({
                   placeholder="Cliente recorrente (ex.: Guadalupe Zamudio)"
                   value={newCustomer}
                   onChange={(e) => setNewCustomer(e.target.value)}
-                  className="min-h-[42px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                  className="min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
                 />
-                <div className="flex gap-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_104px] gap-2">
                   <select
                     value={newWd}
                     onChange={(e) => setNewWd(Number(e.target.value))}
-                    className="flex-1 min-h-[42px] px-2.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                    className="w-full min-h-[44px] px-2.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
                   >
                     {WEEKDAY_NAMES.map((day, idx) => (
                       <option key={day} value={idx}>
@@ -555,16 +582,16 @@ export function AdminGoogleModal({
                     type="time"
                     value={newTime}
                     onChange={(e) => setNewTime(e.target.value)}
-                    className="w-32 min-h-[42px] px-2.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                    className="w-full min-h-[44px] px-2.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
                   />
                   <button
                     type="button"
                     disabled={busy || !newCustomer.trim()}
                     onClick={handleAddRecurring}
-                    className="min-h-[42px] px-3.5 rounded-xl bg-[#0A7A92] text-white font-semibold text-xs inline-flex items-center gap-1 disabled:opacity-50"
+                    className="col-span-2 w-full min-h-[44px] px-3.5 rounded-xl bg-[#0A7A92] text-white font-semibold text-xs inline-flex items-center justify-center gap-1 disabled:opacity-50"
                   >
                     <Plus className="w-4 h-4" />
-                    Add
+                    Adicionar recorrente
                   </button>
                 </div>
               </div>
@@ -579,7 +606,8 @@ export function AdminGoogleModal({
                 <h3 className="text-sm font-bold">Usuários com Acesso</h3>
               </div>
               <p className="text-xs text-[var(--nl-muted)]">
-                Cada pessoa entra com o próprio e-mail e senha. Só o administrador vê este painel.
+                Cada pessoa entra com o próprio e-mail e senha. Só o administrador principal
+                conecta o Gmail; os demais acessos são da equipe.
               </p>
 
               <div className="space-y-1.5">
@@ -594,9 +622,9 @@ export function AdminGoogleModal({
                       className="flex items-center justify-between gap-2 rounded-xl bg-[var(--nl-surface)] border border-[var(--nl-border)] px-3 py-2"
                     >
                       <div className="min-w-0">
-                        <b className="text-xs block truncate">{u.email}</b>
+                        <b className="text-xs block break-words leading-snug">{u.email}</b>
                         <span className="text-[11px] text-[var(--nl-muted)]">
-                          Acesso completo
+                          Acesso da equipe · sem Gmail
                         </span>
                       </div>
                       <button
@@ -604,7 +632,7 @@ export function AdminGoogleModal({
                         disabled={usersBusy}
                         aria-label={`Remover ${u.email}`}
                         onClick={() => void handleDeleteUser(u.email)}
-                        className="w-10 h-10 rounded-lg flex items-center justify-center text-[#D93636] hover:bg-[#D93636]/10 disabled:opacity-50"
+                        className="w-11 h-11 rounded-lg flex items-center justify-center text-[#D93636] hover:bg-[#D93636]/10 disabled:opacity-50"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -621,7 +649,7 @@ export function AdminGoogleModal({
                   placeholder="email@pessoa.com"
                   value={newUserEmail}
                   onChange={(e) => setNewUserEmail(e.target.value)}
-                  className="w-full min-h-[42px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
                 />
                 <div className="flex gap-2">
                   <input
@@ -632,13 +660,13 @@ export function AdminGoogleModal({
                     placeholder="Senha (mín. 6)"
                     value={newUserPassword}
                     onChange={(e) => setNewUserPassword(e.target.value)}
-                    className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={usersBusy || !newUserEmail.trim() || newUserPassword.length < 6}
-                  className="w-full min-h-[42px] rounded-xl bg-[#0A7A92] text-white font-semibold text-xs inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                  className="w-full min-h-[44px] rounded-xl bg-[#0A7A92] text-white font-semibold text-xs inline-flex items-center justify-center gap-1 disabled:opacity-50"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   Criar acesso
@@ -705,7 +733,7 @@ export function AdminGoogleModal({
                         setBusy(false);
                       }
                     }}
-                    className="flex-1 min-h-[42px] rounded-xl bg-[#0A7A92] text-white font-semibold text-xs"
+                    className="flex-1 min-h-[44px] rounded-xl bg-[#0A7A92] text-white font-semibold text-xs"
                   >
                     Permitir Notificações
                   </button>
@@ -724,7 +752,7 @@ export function AdminGoogleModal({
                         setBusy(false);
                       }
                     }}
-                    className="flex-1 min-h-[42px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] font-semibold text-xs"
+                    className="flex-1 min-h-[44px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] font-semibold text-xs"
                   >
                     Testar Notificação Agora
                   </button>
@@ -762,7 +790,7 @@ export function AdminGoogleModal({
                   ? "none"
                   : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
               }}
-              className="relative rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/40 p-3.5 pr-9 flex items-start gap-3 touch-pan-y select-none cursor-grab active:cursor-grabbing"
+              className="relative rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/40 p-3.5 pr-12 flex items-start gap-3 touch-pan-y select-none cursor-grab active:cursor-grabbing"
             >
               <button
                 type="button"
@@ -771,7 +799,7 @@ export function AdminGoogleModal({
                   dismissPwaHint(1);
                 }}
                 aria-label="Descartar aviso de instalação"
-                className="absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center text-[var(--nl-muted)] hover:text-[var(--nl-ink)] hover:bg-[var(--nl-surface-muted)] nl-tap-sm"
+                className="absolute top-0 right-0 w-11 h-11 rounded-full flex items-center justify-center text-[var(--nl-muted)] hover:text-[var(--nl-ink)] hover:bg-[var(--nl-surface-muted)] nl-tap-sm"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>

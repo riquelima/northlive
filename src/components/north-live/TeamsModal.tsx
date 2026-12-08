@@ -105,11 +105,11 @@ export function TeamsModal({
             cleanerNames.map((name) => (
               <div
                 key={name}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/50 px-3 py-2"
+                className="flex flex-col gap-1.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)]/50 px-3 py-2.5 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between min-[420px]:gap-3"
               >
                 <label
                   htmlFor={`team-${name}`}
-                  className="text-sm font-semibold truncate flex-1"
+                  className="text-sm font-semibold break-words leading-snug min-[420px]:flex-1"
                 >
                   {name}
                 </label>
@@ -121,7 +121,7 @@ export function TeamsModal({
                   onChange={(e) =>
                     setDraft((prev) => ({ ...prev, [name]: e.target.value }))
                   }
-                  className="w-36 min-h-[40px] px-2.5 rounded-lg border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                  className="w-full min-h-[44px] px-2.5 rounded-lg border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base min-[420px]:w-36"
                 />
               </div>
             ))

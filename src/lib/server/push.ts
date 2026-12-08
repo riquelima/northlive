@@ -1,6 +1,7 @@
 import { sendNotification, setVapidDetails } from "web-push";
+import { notificationCopyForMessage } from "@/lib/north-live/notification-copy";
 import { ALERT_KIND_META } from "@/lib/north-live/schedule-engine";
-import { etParts, formatTime } from "@/lib/north-live/time";
+import { etParts } from "@/lib/north-live/time";
 import type { ParsedMessage } from "@/lib/north-live/types";
 import { deletePushSubscription, loadPushSubscriptions } from "./store";
 
@@ -59,8 +60,8 @@ export function buildPushPayloadsForNewMessages(
   if (!hadMessagesBefore && freshMessages.length === 0) {
     return [
       {
-        title: "North Live sincronizado",
-        body: "Os e-mails do Booking Koala e pagamentos foram carregados no seu iPhone.",
+        title: "✅ North Live pronto",
+        body: "Agenda e pagamentos sincronizados neste aparelho.",
         url: "/?tab=agenda",
         tag: "north-live-seed",
       },
@@ -73,37 +74,15 @@ export function buildPushPayloadsForNewMessages(
   for (const msg of sorted) {
     if (msg.k === "rem") continue;
 
-    if (msg.k === "otw" || msg.k === "in" || msg.k === "out") {
-      const verb =
-        msg.k === "otw"
-          ? "está a caminho"
-          : msg.k === "in"
-            ? "chegou na casa"
-            : "finalizou a limpeza";
-      const timeTxt = formatTime(etParts(msg.t).min);
-      payloads.push({
-        title: `${msg.who || "Cleaner"} ${verb}`,
-        body: `${msg.cu || (msg.bid ? `Booking #${msg.bid}` : "Agenda")} · ${timeTxt}`,
-        url: "/?tab=agenda",
-        tag: `nl-status-${msg.id}`,
-      });
-      continue;
-    }
+    const isStatus = msg.k === "otw" || msg.k === "in" || msg.k === "out";
+    if (!isStatus && !ALERT_KIND_META[msg.k]) continue;
 
-    const meta = ALERT_KIND_META[msg.k];
-    if (!meta) continue;
-
-    const targetTab =
-      meta.tab === "p" ? "pag" : meta.tab === "r" ? "rev" : "alertas";
-    const subjectOrWho =
-      msg.cu || (msg.bid ? `Booking #${msg.bid}` : "North Cleaning ATL");
-    const detail = [msg.amt, msg.d || msg.s].filter(Boolean).join(" · ").slice(0, 140);
-
+    const copy = notificationCopyForMessage(msg, nowMs);
     payloads.push({
-      title: `${meta.label}: ${subjectOrWho}`,
-      body: detail || "Toque para ver detalhes no North Live.",
-      url: `/?tab=${targetTab}`,
-      tag: `nl-alert-${msg.id}`,
+      title: copy.title,
+      body: copy.body,
+      url: `/?tab=${copy.tab}`,
+      tag: isStatus ? `nl-status-${msg.id}` : `nl-alert-${msg.id}`,
     });
   }
 

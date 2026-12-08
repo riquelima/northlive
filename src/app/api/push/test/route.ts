@@ -10,8 +10,8 @@ export async function POST() {
   }
 
   const payload = {
-    title: "North Live · Alertas Ativos",
-    body: "Notificações em tempo real configuradas com sucesso neste aparelho!",
+    title: "✅ Notificações ativadas",
+    body: "Tudo certo! Os alertas da North Live chegam neste aparelho.",
     url: "/?tab=alertas",
     tag: `nl-test-${Date.now()}`,
   };

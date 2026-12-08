@@ -9,8 +9,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("push", (event) => {
   let data = {
-    title: "North Live",
-    body: "Nova atualização operacional.",
+    title: "🔔 North Live",
+    body: "Nova atualização na sua operação. Toque para abrir.",
     url: "/?tab=alertas",
     tag: "north-live-alert",
     badgeCount: 1,

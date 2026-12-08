@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { PARSER_VERSION } from "@/lib/north-live/email-parser";
 import type { ParsedMessage } from "@/lib/north-live/types";
+import { notificationCopyForMessage } from "@/lib/north-live/notification-copy";
 import { dispatchPushNotifications } from "@/lib/server/push";
 import { emitRealtimeEvent } from "@/lib/server/realtime";
 import { saveState } from "@/lib/server/store";
@@ -113,11 +114,12 @@ export async function POST(request: Request) {
 
   if (inserted) {
     emitRealtimeEvent("alert", `Zelle ${msg.amt || ""} · ${msg.cu}`);
+    const copy = notificationCopyForMessage(msg);
     await dispatchPushNotifications([
       {
-        title: `Pagamento Zelle recebido: ${msg.cu}`,
-        body: [msg.amt, "Zelle automático (BofA / n8n)"].filter(Boolean).join(" · "),
-        url: "/?tab=pag",
+        title: copy.title,
+        body: copy.body,
+        url: `/?tab=${copy.tab}`,
         tag: `nl-zelle-${msgId}`,
       },
     ]).catch(() => undefined);

@@ -126,6 +126,13 @@ export interface AlertItem {
   d: string; // Detail description
   rt?: number | null; // Review rating
   amt: string; // Formatted amount e.g. "$271.40"
+  day?: string; // Scheduled day in MM/DD/YYYY when the e-mail carries booking details
+  st?: number | null; // Scheduled start in minutes from midnight
+  sv?: string; // Service name
+  pr?: string[]; // Assigned professionals
+  prev?: string; // Previous day for reschedules
+  pst?: number | null; // Previous start time
+  next?: string; // New day for postponed bookings
 }
 
 export interface ProviderProgress {

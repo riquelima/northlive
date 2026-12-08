@@ -68,7 +68,9 @@ export async function POST(request: Request) {
   await saveManagedUser({
     email,
     passwordHash: hashPassword(password),
-    role: "admin",
+    // Created accounts are team accounts: only the configured ADMIN_EMAIL may
+    // access the Gmail integration.
+    role: "team",
     createdAt: Date.now(),
   });
 

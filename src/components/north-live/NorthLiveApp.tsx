@@ -4,15 +4,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createClient } from "@supabase/supabase-js";
 import {
   AlertTriangle,
+  ArrowDown,
   Award,
   Bell,
-  BellRing,
   CalendarDays,
   CalendarRange,
   DollarSign,
   RefreshCw,
   Settings,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -26,6 +25,7 @@ import {
   type PushClientCapabilities,
 } from "@/lib/client/push-client";
 import { playNavClickSound } from "@/lib/client/ui-sound";
+import { notificationCopyForAlert } from "@/lib/north-live/notification-copy";
 import {
   ALERT_KIND_META,
   CRITICAL_ALERT_KINDS,
@@ -134,6 +134,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
   const [dismissedAlerts, setDismissedAlerts] = useState<Record<string, 1>>({});
   const [liveToasts, setLiveToasts] = useState<LiveToastItem[]>([]);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [pushCaps, setPushCaps] = useState<PushClientCapabilities>({
     supported: false,
     isIos: false,
@@ -143,6 +145,9 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
   const lastPollRef = useRef<number>(0);
   const mainScrollRef = useRef<HTMLElement | null>(null);
+  const pullStartRef = useRef<{ y: number } | null>(null);
+  const pullDistanceRef = useRef(0);
+  const pullRefreshingRef = useRef(false);
   const bootedForRef = useRef<string | null>(null);
   const seenAlertIdsRef = useRef<Set<string>>(new Set());
   const hasSeededAlertsRef = useRef(false);
@@ -187,28 +192,24 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
           for (const a of fresh.slice(0, 3)) {
             const meta = ALERT_KIND_META[a.k];
-            const title = `${meta?.label || "Alerta"}: ${a.cu || (a.b ? `Booking #${a.b}` : "North Cleaning")}`;
-            const body = [a.amt, a.d].filter(Boolean).join(" · ") || "Atualização recebida em tempo real.";
+            const copy = notificationCopyForAlert(a);
             const targetTab: TabId =
-              json.user.role === "team"
-                ? meta?.tab === "p"
+              json.user.role === "team" &&
+              (copy.tab === "pag" || copy.tab === "rev")
+                ? copy.tab === "pag"
                   ? "agenda"
                   : "alertas"
-                : meta?.tab === "p"
-                  ? "pag"
-                  : meta?.tab === "r"
-                    ? "rev"
-                    : "alertas";
+                : copy.tab;
             pushToast({
               id: a.id,
-              title,
-              body,
+              title: copy.title,
+              body: copy.body,
               color: meta?.hex || "#0EC0E0",
               targetTab,
             });
             void showForegroundBrowserNotification({
-              title,
-              body,
+              title: copy.title,
+              body: copy.body,
               url: `/?tab=${targetTab}`,
               tag: `nl-fg-${a.id}`,
             });
@@ -255,6 +256,80 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     },
     [fetchLive],
   );
+
+  const setPull = useCallback((value: number) => {
+    pullDistanceRef.current = value;
+    setPullDistance(value);
+  }, []);
+
+  const runPullRefresh = useCallback(async () => {
+    if (pullRefreshingRef.current) return;
+    pullRefreshingRef.current = true;
+    setPullRefreshing(true);
+    setPull(64);
+
+    try {
+      await fetchLive(true);
+    } finally {
+      pullRefreshingRef.current = false;
+      setPullRefreshing(false);
+      setPull(0);
+    }
+  }, [fetchLive, setPull]);
+
+  const handlePullStart = useCallback(
+    (event: React.TouchEvent<HTMLElement>) => {
+      const main = mainScrollRef.current;
+      if (!main || pullRefreshingRef.current || syncing || event.touches.length !== 1) {
+        return;
+      }
+      if (main.scrollTop > 0) return;
+      pullStartRef.current = { y: event.touches[0].clientY };
+    },
+    [syncing],
+  );
+
+  const handlePullMove = useCallback(
+    (event: React.TouchEvent<HTMLElement>) => {
+      const start = pullStartRef.current;
+      const main = mainScrollRef.current;
+      if (!start || !main || pullRefreshingRef.current) return;
+      if (main.scrollTop > 0) {
+        pullStartRef.current = null;
+        setPull(0);
+        return;
+      }
+      if (event.touches.length !== 1) return;
+      const delta = event.touches[0].clientY - start.y;
+      if (delta <= 0) {
+        setPull(0);
+        return;
+      }
+      setPull(Math.min(96, delta * 0.6));
+    },
+    [setPull],
+  );
+
+  const handlePullEnd = useCallback(() => {
+    if (!pullStartRef.current) return;
+    pullStartRef.current = null;
+    if (pullRefreshingRef.current) return;
+    if (pullDistanceRef.current >= 64) {
+      void runPullRefresh();
+    } else {
+      setPull(0);
+    }
+  }, [runPullRefresh, setPull]);
+
+  const handlePullCancel = useCallback(() => {
+    pullStartRef.current = null;
+    if (!pullRefreshingRef.current) setPull(0);
+  }, [setPull]);
+
+  const openTeamsFromSettings = useCallback(() => {
+    setAdminOpen(false);
+    window.setTimeout(() => setTeamsOpen(true), 260);
+  }, []);
 
   // Boot + handle OAuth callback & notification deep-links (`?tab=...`, `?gmail=connected`)
   useEffect(() => {
@@ -659,19 +734,19 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         : "Agenda da Equipe";
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col">
+    <div className="nl-app-shell h-[100dvh] w-full overflow-hidden bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col">
       {/* Native fixed mobile shell: header locked top, main scrolls inside, nav locked bottom */}
       <div className="w-full max-w-[520px] mx-auto h-full flex flex-col bg-[var(--nl-bg)] sm:shadow-2xl sm:border-x sm:border-[var(--nl-border)] overflow-hidden">
         {/* Fixed Deep Navy Brand Header */}
-        <header className="flex-none z-30 bg-[#0A2E3C] text-white pt-[max(12px,env(safe-area-inset-top))] pb-3 shadow-md">
-          <div className="px-4">
+        <header className="nl-app-header flex-none z-30 bg-[#0A2E3C] text-white pt-[max(12px,env(safe-area-inset-top))] pb-3 shadow-md">
+          <div className="nl-header-content nl-shell-gutter">
             {/* Top row */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <BrandSparkleIcon className="w-9 h-9 rounded-xl shadow-xs flex-none" />
-                <div className="min-w-0">
+            <div className="nl-header-row flex items-center justify-between gap-2">
+              <div className="nl-header-brand flex items-center gap-2.5 min-w-0">
+                <BrandSparkleIcon className="nl-brand-icon w-9 h-9 rounded-xl shadow-xs flex-none" />
+                <div className="nl-header-copy min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <h1 className="text-[19px] font-extrabold tracking-tight leading-none">
+                    <h1 className="nl-header-title text-[19px] font-extrabold tracking-tight leading-none">
                       North Live
                     </h1>
                     {!isAdmin ? (
@@ -692,45 +767,19 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                               : "bg-[#F3C35B]"
                       }`}
                     />
-                    <span className="text-[11.5px] font-medium text-[#D7E5EA] truncate tabular-nums">
+                    <span className="nl-header-live text-[11.5px] font-medium text-[#D7E5EA] truncate tabular-nums">
                       {liveLabel}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 flex-none">
-                <button
-                  type="button"
-                  disabled={syncing}
-                  onClick={() => (isAdmin ? void triggerSync(false) : void fetchLive(false))}
-                  aria-label={isAdmin ? "Atualizar e-mails do Gmail" : "Atualizar agenda"}
-                  className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 nl-tap disabled:opacity-60"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 text-[#0EC0E0] ${syncing ? "animate-spin" : ""}`}
-                    aria-hidden="true"
-                  />
-                  <span className="hidden xs:inline">Atualizar</span>
-                </button>
-
-                {isAdmin ? (
-                  <button
-                    type="button"
-                    onClick={() => setTeamsOpen(true)}
-                    aria-label="Configurar equipes"
-                    className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 nl-tap"
-                  >
-                    <Users className="w-3.5 h-3.5 text-[#46D3EC]" aria-hidden="true" />
-                    <span>Equipes</span>
-                  </button>
-                ) : null}
-
+              <div className="nl-header-actions flex items-center gap-1.5 flex-none">
                 <button
                   type="button"
                   onClick={() => setAdminOpen(true)}
-                  aria-label={isAdmin ? "Conta e conexão Google" : "Conta da equipe"}
-                  className="w-[42px] min-h-[42px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center nl-tap relative"
+                  aria-label={isAdmin ? "Conta, conexão Google e equipes" : "Conta da equipe"}
+                  className="w-11 min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center nl-tap relative"
                 >
                   <Settings className="w-4 h-4 text-[#D7E5EA]" aria-hidden="true" />
                   {!gmailConnected && isAdmin ? (
@@ -742,7 +791,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
             {/* 8-Day Horizontal Strip (Hoje + 7 dias) */}
             <div
-              className="flex gap-2 overflow-x-auto no-scrollbar mt-3 pb-0.5"
+              className="nl-day-strip flex gap-2 overflow-x-auto no-scrollbar mt-3 pb-0.5"
               aria-label="Dias da semana"
             >
               {daysStrip.map((day, idx) => {
@@ -765,24 +814,24 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                         mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
                       }
                     }}
-                    className={`flex-none min-w-[78px] rounded-2xl px-3 py-2 text-left border nl-tap ${
+                    className={`nl-day-item flex-none min-w-[78px] rounded-2xl px-3 py-2 text-left border nl-tap ${
                       active
                         ? "bg-white text-[#0A2E3C] border-white shadow-sm"
                         : "bg-white/10 text-white border-white/15 hover:bg-white/15"
                     }`}
                   >
                     <span
-                      className={`block text-[11px] font-medium ${
+                      className={`nl-day-label block text-[11px] font-medium ${
                         active ? "text-[#086A80]" : "text-[#B3C8D1]"
                       }`}
                     >
                       {idx === 0 ? "hoje" : weekdayShort(day)} {shortDate(day.key)}
                     </span>
-                    <b className="block text-[19px] font-extrabold leading-tight tabular-nums mt-0.5">
+                    <b className="nl-day-count block text-[19px] font-extrabold leading-tight tabular-nums mt-0.5">
                       {count}
                     </b>
                     <span
-                      className={`block text-[10.5px] ${
+                      className={`nl-day-caption block text-[10.5px] ${
                         active ? "text-[#52666e]" : "text-[#B3C8D1]"
                       }`}
                     >
@@ -798,8 +847,50 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         {/* Main Scrollable Body */}
         <main
           ref={mainScrollRef}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain nl-scroll-region px-4 pt-4 pb-6 space-y-4"
+          onTouchStart={handlePullStart}
+          onTouchMove={handlePullMove}
+          onTouchEnd={handlePullEnd}
+          onTouchCancel={handlePullCancel}
+          className="nl-main-scroll nl-shell-gutter relative flex-1 min-h-0 overflow-y-auto overscroll-y-contain nl-scroll-region pt-4 pb-6"
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center"
+            style={{
+              opacity: pullRefreshing
+                ? 1
+                : Math.min(1, pullDistance / 64),
+              transform: `translate3d(0, ${pullDistance - 48}px, 0)`,
+              transition: pullStartRef.current
+                ? "none"
+                : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
+            }}
+          >
+            <span className="w-9 h-9 rounded-full bg-[var(--nl-surface)] border border-[var(--nl-border)] shadow-md flex items-center justify-center text-[#0A7A92] dark:text-[#46D3EC]">
+              {pullRefreshing ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <ArrowDown
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    pullDistance >= 64 ? "rotate-180" : ""
+                  }`}
+                />
+              )}
+            </span>
+          </div>
+          <span role="status" aria-live="polite" className="sr-only">
+            {pullRefreshing ? "Atualizando…" : ""}
+          </span>
+          <div
+            className="space-y-4"
+            style={{
+              transform: `translate3d(0, ${pullDistance}px, 0)`,
+              transition: pullStartRef.current
+                ? "none"
+                : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+              willChange: pullDistance > 0 ? "transform" : undefined,
+            }}
+          >
           {/* Live Real-Time In-App Notification Toasts */}
           {liveToasts.length > 0 ? (
             <div
@@ -819,18 +910,14 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                       setTab(toast.targetTab);
                       setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id));
                     }}
-                    className="flex-1 text-left flex items-start gap-2.5 min-w-0"
+                    className="flex-1 text-left min-w-0"
                   >
-                    <BellRing
-                      className="w-4 h-4 text-[#0EC0E0] flex-none mt-0.5"
-                      aria-hidden="true"
-                    />
                     <div className="min-w-0">
                       <b className="block text-xs font-bold leading-snug">
                         {toast.title}
                       </b>
                       {toast.body ? (
-                        <span className="block text-[11.5px] text-[#D7E5EA] mt-0.5 line-clamp-2">
+                        <span className="block text-[11.5px] text-[#D7E5EA] mt-0.5">
                           {toast.body}
                         </span>
                       ) : null}
@@ -842,7 +929,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     onClick={() =>
                       setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id))
                     }
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#B3C8D1] hover:bg-white/10 flex-none"
+                    className="w-11 h-11 -mr-1 -mt-1 rounded-lg flex items-center justify-center text-[#B3C8D1] hover:bg-white/10 flex-none"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -996,12 +1083,13 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
               ) : null}
             </div>
           ) : null}
+          </div>
         </main>
 
         {/* iOS Frosted Bottom Tab Bar (permanently locked at shell bottom) */}
         <nav
           aria-label="Seções"
-          className="flex-none z-40 w-full bg-[var(--nl-surface)]/95 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
+          className="nl-bottom-nav flex-none z-40 w-full bg-[var(--nl-surface)]/95 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
         >
           <div className={`grid ${isAdmin ? "grid-cols-5" : "grid-cols-3"}`}>
             {(isAdmin
@@ -1029,7 +1117,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     setTab(id);
                     mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
                   }}
-                  className={`relative min-h-[58px] py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold nl-tap-sm ${
+                  className={`nl-tab-button relative min-h-[58px] py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold nl-tap-sm ${
                     active
                       ? "text-[#0A7A92] dark:text-[#0EC0E0]"
                       : "text-[var(--nl-muted)]"
@@ -1052,7 +1140,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                       </span>
                     ) : null}
                   </div>
-                  <span>{label}</span>
+                  <span className="nl-tab-label">{label}</span>
                 </button>
               );
             })}
@@ -1089,6 +1177,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             onTriggerFullSync={() => triggerSync(true)}
             onDisconnectGmail={handleDisconnectGmail}
             onSaveRecurring={handleSaveRecurring}
+            onOpenTeams={openTeamsFromSettings}
             onLogout={handleLogout}
           />
         </>

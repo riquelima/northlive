@@ -48,7 +48,7 @@ export function QualityHubView({
         <button
           type="button"
           onClick={() => setSubTab("ranking")}
-          className={`min-h-[38px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 nl-tap ${
+          className={`min-h-[44px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 nl-tap ${
             subTab === "ranking"
               ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
               : "text-[var(--nl-muted)]"
@@ -61,7 +61,7 @@ export function QualityHubView({
         <button
           type="button"
           onClick={() => setSubTab("reviews")}
-          className={`min-h-[38px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 nl-tap ${
+          className={`min-h-[44px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 nl-tap ${
             subTab === "reviews"
               ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
               : "text-[var(--nl-muted)]"
@@ -75,7 +75,7 @@ export function QualityHubView({
       {subTab === "ranking" ? (
         <div className="space-y-3">
           <div>
-            <h2 className="text-xl font-bold tracking-tight">
+            <h2 className="text-xl font-bold tracking-tight max-[399px]:text-lg">
               Ranking de Satisfação & Resposta
             </h2>
             <p className="text-xs text-[var(--nl-muted)] mt-0.5">
@@ -107,7 +107,7 @@ export function QualityHubView({
                         <span className="px-2 py-0.5 rounded-full bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C] text-[11px] font-extrabold tabular-nums">
                           #{idx + 1}
                         </span>
-                        <h4 className="text-[15.5px] font-bold truncate">
+                         <h4 className="min-w-0 text-[15.5px] font-bold leading-snug break-words">
                           {row.teamLabel !== row.cleaner
                             ? `${row.teamLabel} (${row.cleaner})`
                             : row.cleaner}
@@ -124,14 +124,22 @@ export function QualityHubView({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                  <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2 pt-1 text-center">
                     <div className="rounded-xl bg-[var(--nl-surface-muted)] px-2 py-1.5">
                       <span className="block text-[10px] text-[var(--nl-muted)]">
                         Nota média
                       </span>
                       <b className="text-xs font-bold tabular-nums">
                         {row.avgRating != null
-                          ? `⭐ ${row.avgRating.toFixed(1)} (${row.ratingCount})`
+                          ? (
+                            <span className="inline-flex items-center gap-0.5">
+                              <Star
+                                className="w-3 h-3 fill-[#E0A02A] text-[#E0A02A]"
+                                aria-hidden="true"
+                              />
+                              {row.avgRating.toFixed(1)} ({row.ratingCount})
+                            </span>
+                          )
                           : "—"}
                       </b>
                     </div>
@@ -143,7 +151,7 @@ export function QualityHubView({
                         {row.otwRate != null ? `${row.otwRate}%` : "—"}
                       </b>
                     </div>
-                    <div className="rounded-xl bg-[var(--nl-surface-muted)] px-2 py-1.5">
+                    <div className="rounded-xl bg-[var(--nl-surface-muted)] px-2 py-1.5 col-span-2 min-[400px]:col-span-1">
                       <span className="block text-[10px] text-[var(--nl-muted)]">
                         Pontualidade
                       </span>
