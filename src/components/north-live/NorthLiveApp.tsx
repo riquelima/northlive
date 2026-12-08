@@ -40,6 +40,7 @@ import {
 } from "@/lib/north-live/time";
 import type {
   AlertItem,
+  BookingConfirmation,
   ManualPaymentEntry,
   RecurringRule,
   ScheduledBooking,
@@ -88,6 +89,7 @@ interface LivePayload {
   recurring: RecurringRule[];
   paidManual: Record<string, ManualPaymentEntry>;
   hiddenBookings: Record<string, 1 | -1>;
+  confirmations: Record<string, BookingConfirmation>;
 }
 
 interface NorthLiveAppProps {
@@ -594,6 +596,52 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     }
   }
 
+  async function handleSetConfirmation(
+    key: string,
+    status: "pending" | "confirmed" | "cancelled",
+  ) {
+    const previous = data?.confirmations ?? {};
+    const optimistic = { ...previous };
+    if (status === "pending") {
+      delete optimistic[key];
+    } else {
+      optimistic[key] = {
+        status,
+        by: session?.email ?? "",
+        at: Date.now(),
+      };
+    }
+    setData((prev) => (prev ? { ...prev, confirmations: optimistic } : prev));
+
+    const res = await fetch("/api/ops/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key, status }),
+    });
+    if (!res.ok) {
+      setData((prev) => (prev ? { ...prev, confirmations: previous } : prev));
+      pushToast({
+        id: `confirm-err-${Date.now()}`,
+        title: "Não foi possível salvar",
+        body: "A confirmação voltou ao estado anterior. Tente de novo.",
+        color: "#D93636",
+        targetTab: "agenda",
+      });
+      return;
+    }
+
+    const json = (await res.json()) as {
+      confirmation: BookingConfirmation | null;
+    };
+    setData((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev.confirmations };
+      if (json.confirmation) next[key] = json.confirmation;
+      else delete next[key];
+      return { ...prev, confirmations: next };
+    });
+  }
+
   async function handleSaveTeams(map: Record<string, string>) {
     const res = await fetch("/api/config/teams", {
       method: "POST",
@@ -1028,10 +1076,12 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   teams={data.teams}
                   paidManual={data.paidManual}
                   hiddenBookings={data.hiddenBookings}
+                  confirmations={data.confirmations}
                   gmailConnected={gmailConnected}
                   nowMs={nowMs}
                   onSaveManualPay={handleSaveManualPay}
                   onToggleHide={handleToggleHide}
+                  onSetConfirmation={handleSetConfirmation}
                 />
               ) : null}
 

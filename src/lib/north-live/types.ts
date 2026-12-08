@@ -202,6 +202,14 @@ export interface ManagedUserPublic {
   createdAt: number;
 }
 
+export type BookingConfirmationStatus = "confirmed" | "cancelled";
+
+export interface BookingConfirmation {
+  status: BookingConfirmationStatus;
+  by: string;
+  at: number;
+}
+
 export interface NorthLivePersistedState {
   gmailConnected: boolean;
   gmailEmail: string | null;
@@ -215,6 +223,7 @@ export interface NorthLivePersistedState {
   recurring: RecurringRule[];
   paidManual: Record<string, ManualPaymentEntry>;
   hiddenBookings: Record<string, 1 | -1>;
+  confirmations: Record<string, BookingConfirmation>;
   commissionPct?: number;
 }
 

@@ -25,6 +25,7 @@ import { GET as sessionGet } from "@/app/api/auth/session/route";
 import { GET as liveGet } from "@/app/api/live/route";
 import { POST as payPost } from "@/app/api/ops/pay/route";
 import { POST as hidePost } from "@/app/api/ops/hide/route";
+import { POST as confirmPost } from "@/app/api/ops/confirm/route";
 import { POST as teamsPost } from "@/app/api/config/teams/route";
 import { POST as recurringPost } from "@/app/api/config/recurring/route";
 import { POST as usersPost } from "@/app/api/config/users/route";
@@ -82,6 +83,115 @@ describe("North Live API routes integration", () => {
       }),
     );
     expect(payRes.status).toBe(401);
+
+    const confirmRes = await confirmPost(
+      new Request("http://localhost:3000/api/ops/confirm", {
+        method: "POST",
+        body: JSON.stringify({ key: "3767|12/07/2026", status: "confirmed" }),
+      }),
+    );
+    expect(confirmRes.status).toBe(401);
+  });
+
+  it("loads legacy state without confirmations as an empty map", async () => {
+    await fs.mkdir(path.dirname(dataFile), { recursive: true });
+    await fs.writeFile(
+      dataFile,
+      JSON.stringify({ state: { messages: {}, paidManual: {}, hiddenBookings: {} } }),
+    );
+    const state = await loadState();
+    expect(state.confirmations).toEqual({});
+  });
+
+  it("persists booking confirmations, exposes them in /api/live and clears to pending", async () => {
+    await loginPost(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "northcleaningatl@gmail.com",
+          password: "test-admin-password",
+        }),
+      }),
+    );
+
+    const key = "3767|12/07/2026";
+    const setRes = await confirmPost(
+      new Request("http://localhost:3000/api/ops/confirm", {
+        method: "POST",
+        body: JSON.stringify({ key, status: "confirmed" }),
+      }),
+    );
+    expect(setRes.status).toBe(200);
+    const setJson = (await setRes.json()) as {
+      confirmation: { status: string; by: string; at: number };
+    };
+    expect(setJson.confirmation).toMatchObject({
+      status: "confirmed",
+      by: "northcleaningatl@gmail.com",
+    });
+    expect(typeof setJson.confirmation.at).toBe("number");
+
+    const liveJson = (await (
+      await liveGet(new Request("http://localhost:3000/api/live"))
+    ).json()) as { confirmations: Record<string, { status: string }> };
+    expect(liveJson.confirmations[key]).toMatchObject({ status: "confirmed" });
+
+    const cancelRes = await confirmPost(
+      new Request("http://localhost:3000/api/ops/confirm", {
+        method: "POST",
+        body: JSON.stringify({ key, status: "cancelled" }),
+      }),
+    );
+    expect(cancelRes.status).toBe(200);
+
+    const clearRes = await confirmPost(
+      new Request("http://localhost:3000/api/ops/confirm", {
+        method: "POST",
+        body: JSON.stringify({ key, status: "pending" }),
+      }),
+    );
+    expect(clearRes.status).toBe(200);
+    const clearJson = (await clearRes.json()) as { confirmation: null };
+    expect(clearJson.confirmation).toBeNull();
+
+    const afterJson = (await (
+      await liveGet(new Request("http://localhost:3000/api/live"))
+    ).json()) as { confirmations: Record<string, unknown> };
+    expect(afterJson.confirmations[key]).toBeUndefined();
+
+    const badKey = await confirmPost(
+      new Request("http://localhost:3000/api/ops/confirm", {
+        method: "POST",
+        body: JSON.stringify({ key: "sem-dia", status: "confirmed" }),
+      }),
+    );
+    expect(badKey.status).toBe(400);
+
+    const badStatus = await confirmPost(
+      new Request("http://localhost:3000/api/ops/confirm", {
+        method: "POST",
+        body: JSON.stringify({ key, status: "talvez" }),
+      }),
+    );
+    expect(badStatus.status).toBe(400);
+  });
+
+  it("allows a team session to confirm a booking", async () => {
+    await loginPost(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "equipe@teste.com", password: "team123" }),
+      }),
+    );
+    const res = await confirmPost(
+      new Request("http://localhost:3000/api/ops/confirm", {
+        method: "POST",
+        body: JSON.stringify({ key: "1534|12/07/2026", status: "confirmed" }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { confirmation: { by: string } };
+    expect(json.confirmation.by).toBe("equipe@teste.com");
   });
 
   it("authenticates admin, persists manual payment, hidden state, teams, and recurring rules", async () => {

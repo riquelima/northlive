@@ -30,6 +30,7 @@ import {
 } from "@/lib/north-live/time";
 import type {
   AlertItem,
+  BookingConfirmation,
   CleaningStatus,
   ManualPaymentEntry,
   PaymentMethodOption,
@@ -46,11 +47,35 @@ interface AgendaViewProps {
   teams: Record<string, string>;
   paidManual: Record<string, ManualPaymentEntry>;
   hiddenBookings: Record<string, 1 | -1>;
+  confirmations: Record<string, BookingConfirmation>;
   gmailConnected: boolean;
   nowMs: number;
   onSaveManualPay: (key: string, entry: ManualPaymentEntry | null) => Promise<void>;
   onToggleHide: (key: string, hide: boolean) => Promise<void>;
+  onSetConfirmation: (
+    key: string,
+    status: "pending" | "confirmed" | "cancelled",
+  ) => Promise<void>;
 }
+
+const CONFIRMATION_OPTIONS = [
+  {
+    id: "pending",
+    label: "Pendente",
+    active:
+      "border-[#E2701A]/60 bg-[#E2701A]/15 text-[#B5540E] dark:text-[#FF9E57]",
+  },
+  {
+    id: "confirmed",
+    label: "Confirmado",
+    active: "border-[#1F9D5A] bg-[#1F9D5A] text-white",
+  },
+  {
+    id: "cancelled",
+    label: "Cancelado",
+    active: "border-[#D93636] bg-[#D93636] text-white",
+  },
+] as const;
 
 const PAYMENT_METHODS: PaymentMethodOption[] = [
   "Zelle",
@@ -70,10 +95,12 @@ export function AgendaView({
   teams,
   paidManual,
   hiddenBookings,
+  confirmations,
   gmailConnected,
   nowMs,
   onSaveManualPay,
   onToggleHide,
+  onSetConfirmation,
 }: AgendaViewProps) {
   const isAdmin = role === "admin";
   const [filterStatus, setFilterStatus] = useState<"all" | CleaningStatus>("all");
@@ -433,6 +460,37 @@ export function AgendaView({
                     </div>
                   )}
                 </button>
+
+                <div className="px-3.5 pb-3">
+                  <div
+                    role="group"
+                    aria-label="Confirmação da reserva"
+                    className="grid grid-cols-3 gap-1.5"
+                  >
+                    {CONFIRMATION_OPTIONS.map((opt) => {
+                      const current = confirmations[o.k]?.status ?? "pending";
+                      const active = current === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => void onSetConfirmation(o.k, opt.id)}
+                          className={`min-h-[44px] rounded-xl border text-[11px] font-bold nl-tap ${
+                            active
+                              ? opt.active
+                              : "border-[var(--nl-border)] bg-[var(--nl-surface)] text-[var(--nl-muted)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[10.5px] text-[var(--nl-muted)] mt-1 leading-snug">
+                    Só marca a confirmação da equipe; não altera a reserva.
+                  </p>
+                </div>
 
                 {/* Expanded Detail Drawer */}
                 {isExpanded ? (

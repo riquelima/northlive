@@ -44,6 +44,7 @@ export function createInitialState(): NorthLivePersistedState {
     recurring: [...DEFAULT_RECURRING_RULES],
     paidManual: {},
     hiddenBookings: {},
+    confirmations: {},
     commissionPct: 50,
   };
 }
@@ -161,6 +162,8 @@ async function readSupabaseStateRow(supa: {
     paidManual: (row.paid_manual as NorthLivePersistedState["paidManual"]) || {},
     hiddenBookings:
       (row.hidden_bookings as NorthLivePersistedState["hiddenBookings"]) || {},
+    confirmations:
+      (row.confirmations as NorthLivePersistedState["confirmations"]) || {},
   };
 }
 
@@ -190,6 +193,7 @@ async function writeSupabaseStateRow(
       recurring: finalState.recurring,
       paid_manual: finalState.paidManual,
       hidden_bookings: finalState.hiddenBookings,
+      confirmations: finalState.confirmations,
       updated_at: new Date().toISOString(),
     }),
   });

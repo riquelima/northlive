@@ -64,5 +64,6 @@ export async function GET(request: Request) {
     recurring: state.recurring,
     paidManual: state.paidManual,
     hiddenBookings: state.hiddenBookings,
+    confirmations: state.confirmations,
   });
 }
