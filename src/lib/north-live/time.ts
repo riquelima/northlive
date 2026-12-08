@@ -144,7 +144,8 @@ export function epochET(dayKey: string, minuteOfDay: number | null): number {
 
 /** Formats timestamp relative to Atlanta today (`hoje 9:15am`, `ontem 4:20pm`, `05/12 2:00pm`). */
 export function relativeWhen(ms: number, nowMs: number = Date.now()): string {
-  if (!ms) return "–";
+  if (!ms || !Number.isFinite(ms)) return "–";
+  if (Number.isNaN(new Date(ms).getTime())) return "–";
   const today = etParts(nowMs);
   const yesterday = addDays(today, -1);
   const target = etParts(ms);

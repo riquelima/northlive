@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Mail, Trash2 } from "lucide-react";
 import {
   ALERT_KIND_META,
@@ -39,6 +39,9 @@ const formatUsd = (val: number) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+
+/** Only the newest cards mount at once; a week can hold hundreds of alerts. */
+const PAGE_SIZE = 40;
 
 interface SwipeableAlertCardProps {
   item: AlertItem;
@@ -119,7 +122,13 @@ function SwipeableAlertCard({
   const swipingActive = Math.abs(offsetX) > 4 || dismissing;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl">
+    <div
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 120px",
+      }}
+      className="relative overflow-hidden rounded-2xl"
+    >
       {swipingActive ? (
         <div
           aria-hidden="true"
@@ -233,8 +242,13 @@ export function AlertsAndPaymentsView({
   nowMs,
 }: AlertsAndPaymentsViewProps) {
   const [selectedKind, setSelectedKind] = useState<"all" | MessageKind>("all");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const today = etParts(nowMs);
   const tabKey = mode === "alertas" ? "a" : "p";
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [mode, selectedKind]);
 
   const items = useMemo(() => {
     const cutoff = nowMs - 7 * 86_400_000;
@@ -260,6 +274,9 @@ export function AlertsAndPaymentsView({
       items.filter((a) => selectedKind === "all" || a.k === selectedKind),
     [items, selectedKind],
   );
+
+  const shownItems = visibleItems.slice(0, visibleCount);
+  const remainingItems = visibleItems.length - shownItems.length;
 
   const dailyTotals = useMemo(
     () =>
@@ -347,7 +364,7 @@ export function AlertsAndPaymentsView({
         </div>
       ) : (
         <div className="space-y-2">
-          {visibleItems.map((item) => {
+          {shownItems.map((item) => {
             const meta = ALERT_KIND_META[item.k] || {
               label: item.k,
               tab: tabKey,
@@ -357,12 +374,16 @@ export function AlertsAndPaymentsView({
               item.cu || (item.b ? `Booking #${item.b}` : meta.label);
             let detail = item.d;
             if (item.k === "rcv") {
-              const matched = allBookings.find(
-                (o) =>
-                  isBookingVisible(o, hiddenBookings, nowMs) &&
-                  normalizeName(o.cu) === normalizeName(item.cu) &&
-                  Math.abs(dayNumber(o.day) - dayNumber(etParts(item.t).key)) <= 3,
-              );
+              const alertDay = Number.isFinite(item.t) ? etParts(item.t).key : "";
+              const matched = alertDay
+                ? allBookings.find(
+                    (o) =>
+                      isBookingVisible(o, hiddenBookings, nowMs) &&
+                      normalizeName(o.cu) === normalizeName(item.cu) &&
+                      /^\d{2}\/\d{2}\/\d{4}$/.test(o.day) &&
+                      Math.abs(dayNumber(o.day) - dayNumber(alertDay)) <= 3,
+                  )
+                : undefined;
               if (matched) {
                 detail = `${item.d} · limpeza de ${shortDate(matched.day)} ${formatTime(matched.st)}`;
               }
@@ -381,6 +402,16 @@ export function AlertsAndPaymentsView({
               />
             );
           })}
+          {remainingItems > 0 ? (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+              className="w-full min-h-[44px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-semibold nl-tap"
+            >
+              Mostrar mais {Math.min(PAGE_SIZE, remainingItems)} · restam{" "}
+              {remainingItems}
+            </button>
+          ) : null}
         </div>
       )}
     </div>

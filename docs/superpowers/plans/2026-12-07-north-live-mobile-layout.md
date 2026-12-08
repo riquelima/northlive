@@ -165,3 +165,20 @@ Henrique approved finishing the notification copy and publishing the work to Git
 - [x] **Step 2: Normalize managed sessions to team** so a legacy stored admin role cannot grant Gmail access.
 - [x] **Step 3: Gate Gmail work by role** in `/api/sync` and in the `/api/live?poll=1` auto-poll; hide the connected Gmail address and sync error from team sessions.
 - [x] **Step 4: Verify** that a created user is stored as team, team gets 403 from sync/token/export, team sees no Gmail card or user panel in settings, and the administrator keeps the Gmail card and users panel.
+
+### Task 8: Production Alertas crash and SSE timeout hotfix
+
+**Files:**
+- Modify: `src/components/north-live/AlertsAndPaymentsView.tsx`, `src/components/north-live/NorthLiveApp.tsx`, `src/lib/north-live/time.ts`, `src/app/api/events/route.ts`
+- Add: `src/components/north-live/TabErrorBoundary.tsx`, `src/lib/north-live/__tests__/time.test.ts`
+
+**Interfaces:**
+- Consumes: Existing `AL` alerts, `O` bookings, `nowMs`, and the SSE realtime bridge.
+- Produces: A bounded Alerts render, a tab-level fallback, hardened time formatting, and an SSE stream that ends before the serverless limit.
+
+- [x] **Step 1: Reproduce at production scale.** The production state holds 1,909 messages (290 KB), 498 in the last 7 days. A 580-card fixture rendered 10,578 DOM nodes.
+- [x] **Step 2: Bound the list.** Render 40 newest cards, then "Mostrar mais 40 · restam N" (44px); skip offscreen card paint with `content-visibility`.
+- [x] **Step 3: Contain render failures.** Add a tab error boundary with retry that returns to Agenda.
+- [x] **Step 4: Remove the 300s SSE timeout.** End the stream cleanly at 50s with `retry: 5000` so EventSource reconnects instead of the function timing out.
+- [x] **Step 5: Harden time formatting** for missing or invalid timestamps.
+- [x] **Step 6: Verify** at 320px with the 580-card fixture: initial render 21ms, 941 nodes, 40 cards, 44px load-more; after loading more, 80 cards, 1,653 nodes, no overflow. The malformed-item test showed the fallback while the shell stayed alive, and retry returned to Agenda. The SSE stream closed in 50s with 3 events.

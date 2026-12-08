@@ -55,6 +55,7 @@ import { LoginScreen } from "./LoginScreen";
 import { NotificationPromptBanner } from "./NotificationPromptBanner";
 import { QualityHubView } from "./QualityHubView";
 import { SplashLaunchScreen } from "./SplashLaunchScreen";
+import { TabErrorBoundary } from "./TabErrorBoundary";
 import { TeamsModal } from "./TeamsModal";
 import { WeekOverviewView } from "./WeekOverviewView";
 
@@ -1008,7 +1009,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
               ))}
             </div>
           ) : data ? (
-            <div key={tab} className="nl-screen-enter">
+            <TabErrorBoundary
+              resetKey={tab}
+              onReset={() => setTab("agenda")}
+            >
+              <div key={tab} className="nl-screen-enter">
               {tab === "agenda" ? (
                 <AgendaView
                   role={session.role}
@@ -1081,7 +1086,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   nowMs={nowMs}
                 />
               ) : null}
-            </div>
+              </div>
+            </TabErrorBoundary>
           ) : null}
           </div>
         </main>
