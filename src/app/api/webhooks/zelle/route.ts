@@ -112,18 +112,27 @@ export async function POST(request: Request) {
     };
   });
 
+  let push = { sent: 0, failed: 0, totalTargets: 0 };
   if (inserted) {
     emitRealtimeEvent("alert", `Zelle ${msg.amt || ""} · ${msg.cu}`);
     const copy = notificationCopyForMessage(msg);
-    await dispatchPushNotifications([
+    push = await dispatchPushNotifications([
       {
         title: copy.title,
         body: copy.body,
         url: `/?tab=${copy.tab}`,
         tag: `nl-zelle-${msgId}`,
       },
-    ]).catch(() => undefined);
+    ]).catch(() => ({ sent: 0, failed: 0, totalTargets: 0 }));
+    console.info("[push] zelle", push);
   }
 
-  return NextResponse.json({ ok: true, id: msgId, inserted, cu: msg.cu, amt: msg.amt });
+  return NextResponse.json({
+    ok: true,
+    id: msgId,
+    inserted,
+    cu: msg.cu,
+    amt: msg.amt,
+    push,
+  });
 }
