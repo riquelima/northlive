@@ -639,15 +639,19 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     setData(null);
   }
 
-  async function handleEnablePush() {
-    const res = await enablePushNotifications();
+  async function handleEnablePush(forceNew = false) {
+    const res = await enablePushNotifications(forceNew);
     setPushCaps(detectPushCapabilities());
     if (res.ok) {
       setPushBannerDismissed(true);
       pushToast({
         id: `push-ok-${Date.now()}`,
-        title: "Notificações em tempo real ativadas",
-        body: "Todo novo alerta ou pagamento aparecerá automaticamente aqui e no seu aparelho.",
+        title: forceNew
+          ? "Push reativado neste aparelho"
+          : "Notificações em tempo real ativadas",
+        body: forceNew
+          ? "A inscrição foi renovada e volta a receber alertas."
+          : "Todo novo alerta ou pagamento aparecerá automaticamente aqui e no seu aparelho.",
         color: "#1F9D5A",
         targetTab: "alertas",
       });

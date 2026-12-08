@@ -82,11 +82,12 @@ function subscriptionUsesKey(
 async function getOrCreateSubscription(
   reg: ServiceWorkerRegistration,
   publicKey: string,
+  forceNew = false,
 ): Promise<PushSubscription | null> {
   if (!publicKey || !("pushManager" in reg)) return null;
   let sub = await reg.pushManager.getSubscription();
-  if (sub && !subscriptionUsesKey(sub, publicKey)) {
-    // The server's VAPID key changed: the old endpoint can never receive again.
+  if (sub && (forceNew || !subscriptionUsesKey(sub, publicKey))) {
+    // A forced re-arm or a changed VAPID key makes the old endpoint useless.
     await sub.unsubscribe().catch(() => undefined);
     sub = null;
   }
@@ -111,7 +112,7 @@ export async function ensureServiceWorkerRegistration(): Promise<ServiceWorkerRe
   }
 }
 
-export async function enablePushNotifications(): Promise<{
+export async function enablePushNotifications(forceNew = false): Promise<{
   ok: boolean;
   permission: NotificationPermission;
   error?: string;
@@ -139,7 +140,7 @@ export async function enablePushNotifications(): Promise<{
 
   const readyReg = await navigator.serviceWorker.ready;
   const publicKey = await resolveVapidPublicKey();
-  const sub = await getOrCreateSubscription(readyReg, publicKey);
+  const sub = await getOrCreateSubscription(readyReg, publicKey, forceNew);
   if (sub) {
     await fetch("/api/push/subscribe", {
       method: "POST",

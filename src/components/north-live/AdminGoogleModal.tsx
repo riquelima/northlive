@@ -31,7 +31,7 @@ interface AdminGoogleModalProps {
   lastSyncAt: number | null;
   recurring: RecurringRule[];
   pushCaps: PushClientCapabilities;
-  onEnablePush: () => Promise<{ ok: boolean; error?: string }>;
+  onEnablePush: (forceNew?: boolean) => Promise<{ ok: boolean; error?: string }>;
   onTestPush: () => Promise<void>;
   onSendBroadcast: (payload: {
     title: string;
@@ -738,24 +738,49 @@ export function AdminGoogleModal({
                     Permitir Notificações
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      setFeedback(null);
-                      setFeedbackIsError(false);
-                      try {
-                        await onTestPush();
-                        setFeedback("Notificação de teste enviada!");
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                    className="flex-1 min-h-[44px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] font-semibold text-xs"
-                  >
-                    Testar Notificação Agora
-                  </button>
+                  <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 w-full">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        setFeedback(null);
+                        setFeedbackIsError(false);
+                        try {
+                          await onTestPush();
+                          setFeedback("Notificação de teste enviada!");
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="min-h-[44px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] font-semibold text-xs"
+                    >
+                      Testar Notificação Agora
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        setFeedback(null);
+                        setFeedbackIsError(false);
+                        try {
+                          const r = await onEnablePush(true);
+                          setFeedbackIsError(!r.ok);
+                          setFeedback(
+                            r.ok
+                              ? "Push reativado neste aparelho."
+                              : r.error || "Não foi possível reativar.",
+                          );
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="min-h-[44px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] font-semibold text-xs"
+                    >
+                      Reativar push
+                    </button>
+                  </div>
                 )}
               </div>
             ) : null}

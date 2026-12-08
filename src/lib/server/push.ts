@@ -2,7 +2,7 @@ import { sendNotification, setVapidDetails } from "web-push";
 import { notificationCopyForMessage } from "@/lib/north-live/notification-copy";
 import { ALERT_KIND_META } from "@/lib/north-live/schedule-engine";
 import { etParts } from "@/lib/north-live/time";
-import type { ParsedMessage } from "@/lib/north-live/types";
+import type { ParsedMessage, PushSubscriptionRecord } from "@/lib/north-live/types";
 import { deletePushSubscription, loadPushSubscriptions } from "./store";
 
 export interface PushNotificationPayload {
@@ -89,6 +89,30 @@ export function buildPushPayloadsForNewMessages(
   return payloads;
 }
 
+const RETRYABLE_PUSH_STATUS = new Set([429, 500, 502, 503, 504]);
+
+async function sendPushWithRetry(
+  subscription: PushSubscriptionRecord["subscription"],
+  encoded: string,
+): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await sendNotification(subscription, encoded, {
+        TTL: 3600,
+        urgency: "high",
+      });
+      return;
+    } catch (err: unknown) {
+      const statusCode =
+        typeof err === "object" && err && "statusCode" in err
+          ? Number((err as { statusCode?: number }).statusCode)
+          : 0;
+      if (attempt >= 2 || !RETRYABLE_PUSH_STATUS.has(statusCode)) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+}
+
 export async function dispatchPushNotifications(
   payloads: PushNotificationPayload[],
 ): Promise<{ sent: number; failed: number; totalTargets: number }> {
@@ -112,10 +136,7 @@ export async function dispatchPushNotifications(
     await Promise.allSettled(
       targetSubs.map(async (sub) => {
         try {
-          await sendNotification(sub.subscription, encoded, {
-            TTL: 3600,
-            urgency: "high",
-          });
+          await sendPushWithRetry(sub.subscription, encoded);
           sent++;
         } catch (err: unknown) {
           failed++;
