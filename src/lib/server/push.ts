@@ -123,7 +123,14 @@ export async function dispatchPushNotifications(
             typeof err === "object" && err && "statusCode" in err
               ? Number((err as { statusCode?: number }).statusCode)
               : 0;
-          if (statusCode === 404 || statusCode === 410) {
+          let endpointHost = "unknown";
+          try {
+            endpointHost = new URL(sub.endpoint).host;
+          } catch {
+            /* keep unknown */
+          }
+          console.error("[push] delivery failed", { statusCode, endpointHost });
+          if ([401, 403, 404, 410].includes(statusCode)) {
             await deletePushSubscription(sub.endpoint).catch(() => undefined);
           }
         }

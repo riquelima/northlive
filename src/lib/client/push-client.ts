@@ -41,13 +41,62 @@ export function detectPushCapabilities(): PushClientCapabilities {
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = window.atob(base64);
+  const raw = atob(base64);
   const buffer = new ArrayBuffer(raw.length);
   const out = new Uint8Array(buffer);
   for (let i = 0; i < raw.length; i++) {
     out[i] = raw.charCodeAt(i);
   }
   return out;
+}
+
+async function resolveVapidPublicKey(): Promise<string> {
+  const fromEnv = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "").trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const res = await fetch("/api/push/vapid", { cache: "no-store" });
+    if (!res.ok) return "";
+    const json = (await res.json()) as { publicKey?: string };
+    return (json.publicKey || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function subscriptionUsesKey(
+  sub: PushSubscription,
+  publicKey: string,
+): boolean {
+  const current = sub.options?.applicationServerKey;
+  // Some browsers do not expose the key; never churn a working subscription.
+  if (!current) return true;
+  const actual = new Uint8Array(current);
+  const expected = urlBase64ToUint8Array(publicKey);
+  if (actual.length !== expected.length) return false;
+  for (let i = 0; i < actual.length; i++) {
+    if (actual[i] !== expected[i]) return false;
+  }
+  return true;
+}
+
+async function getOrCreateSubscription(
+  reg: ServiceWorkerRegistration,
+  publicKey: string,
+): Promise<PushSubscription | null> {
+  if (!publicKey || !("pushManager" in reg)) return null;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !subscriptionUsesKey(sub, publicKey)) {
+    // The server's VAPID key changed: the old endpoint can never receive again.
+    await sub.unsubscribe().catch(() => undefined);
+    sub = null;
+  }
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey),
+    });
+  }
+  return sub;
 }
 
 export async function ensureServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
@@ -89,24 +138,9 @@ export async function enablePushNotifications(): Promise<{
   }
 
   const readyReg = await navigator.serviceWorker.ready;
-  let publicKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "").trim();
-  if (!publicKey) {
-    const vapidRes = await fetch("/api/push/vapid", { cache: "no-store" });
-    if (vapidRes.ok) {
-      const json = (await vapidRes.json()) as { publicKey?: string };
-      publicKey = json.publicKey || "";
-    }
-  }
-
-  if (publicKey && "pushManager" in readyReg) {
-    let sub = await readyReg.pushManager.getSubscription();
-    if (!sub) {
-      sub = await readyReg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
-    }
-
+  const publicKey = await resolveVapidPublicKey();
+  const sub = await getOrCreateSubscription(readyReg, publicKey);
+  if (sub) {
     await fetch("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -134,8 +168,8 @@ export async function syncExistingPushSubscription(): Promise<void> {
     const reg = await ensureServiceWorkerRegistration();
     if (!reg) return;
     const readyReg = await navigator.serviceWorker.ready;
-    if (!("pushManager" in readyReg)) return;
-    const sub = await readyReg.pushManager.getSubscription();
+    const publicKey = await resolveVapidPublicKey();
+    const sub = await getOrCreateSubscription(readyReg, publicKey);
     if (sub) {
       await fetch("/api/push/subscribe", {
         method: "POST",

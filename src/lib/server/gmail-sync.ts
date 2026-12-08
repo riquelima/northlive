@@ -533,7 +533,12 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
         );
         if (pushPayloads.length > 0) {
           emitRealtimeEvent("alert", pushPayloads[0].title);
-          await dispatchPushNotifications(pushPayloads).catch(() => undefined);
+          const pushResult = await dispatchPushNotifications(pushPayloads).catch(
+            () => null,
+          );
+          if (pushResult) {
+            console.info("[push] dispatched", pushResult);
+          }
         }
       }
 
