@@ -182,8 +182,6 @@ export interface RecurringRule {
   sv?: string;
 }
 
-export type LeadStatus = "new" | "contacted" | "won" | "lost";
-
 export interface NorthLivePersistedState {
   gmailConnected: boolean;
   gmailEmail: string | null;
@@ -197,7 +195,6 @@ export interface NorthLivePersistedState {
   recurring: RecurringRule[];
   paidManual: Record<string, ManualPaymentEntry>;
   hiddenBookings: Record<string, 1 | -1>;
-  leadStatuses?: Record<string, LeadStatus>;
   commissionPct?: number;
 }
 

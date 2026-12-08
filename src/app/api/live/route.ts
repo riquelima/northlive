@@ -37,12 +37,6 @@ export async function GET(request: Request) {
 
   const built = buildSchedule(state.messages, state.recurring, Date.now());
   const isAdmin = session.role === "admin";
-  const leads = isAdmin
-    ? Object.values(state.messages)
-        .filter((m) => m.k === "lead")
-        .sort((a, b) => b.t - a.t)
-        .slice(0, 80)
-    : [];
   const origin = getRequestOrigin(request);
   const oauth = getGoogleOAuthConfig(origin);
   const storageMode =
@@ -64,8 +58,6 @@ export async function GET(request: Request) {
     O: built.O,
     EV: built.EV,
     AL: built.AL,
-    leads,
-    leadStatuses: isAdmin ? state.leadStatuses || {} : {},
     commissionPct: isAdmin ? state.commissionPct ?? 50 : 50,
     teams: state.teams,
     recurring: state.recurring,

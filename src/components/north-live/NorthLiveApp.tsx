@@ -40,9 +40,7 @@ import {
 } from "@/lib/north-live/time";
 import type {
   AlertItem,
-  LeadStatus,
   ManualPaymentEntry,
-  ParsedMessage,
   RecurringRule,
   ScheduledBooking,
   StatusEvent,
@@ -84,8 +82,6 @@ interface LivePayload {
   O: Record<string, ScheduledBooking>;
   EV: StatusEvent[];
   AL: AlertItem[];
-  leads?: ParsedMessage[];
-  leadStatuses?: Record<string, LeadStatus>;
   commissionPct?: number;
   teams: Record<string, string>;
   recurring: RecurringRule[];
@@ -543,18 +539,6 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     await fetchLive(false);
   }
 
-  async function handleUpdateLeadStatus(leadId: string, leadStatus: LeadStatus) {
-    const res = await fetch("/api/ops/crm", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ leadId, leadStatus }),
-    });
-    if (res.ok) {
-      const json = (await res.json()) as { leadStatuses: Record<string, LeadStatus> };
-      setData((prev) => (prev ? { ...prev, leadStatuses: json.leadStatuses } : prev));
-    }
-  }
-
   async function handleUpdateCommission(commissionPct: number) {
     const res = await fetch("/api/ops/crm", {
       method: "POST",
@@ -1007,9 +991,6 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                   events={data.EV}
                   bookingsByKey={data.O}
                   teams={data.teams}
-                  leads={data.leads || []}
-                  leadStatuses={data.leadStatuses || {}}
-                  onUpdateLeadStatus={handleUpdateLeadStatus}
                   nowMs={nowMs}
                 />
               ) : null}

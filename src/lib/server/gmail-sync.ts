@@ -33,7 +33,7 @@ const PAYMENT_QUERY =
   '(from:aninha_448@hotmail.com OR from:venmo@venmo.com OR from:squareup.com OR from:square.com OR from:inform.bill.com) subject:("payment received from" OR "paid you" OR "to your Venmo account" OR "Square has sent you" OR "refund for" OR "sent you a payment" OR "sent you $")';
 
 const LEADS_AND_REVIEWS_QUERY =
-  '(from:thumbtack.com OR from:awexpress.google.com OR from:businessprofile-noreply@google.com OR subject:("New direct lead" OR "Potential Customer\'s new request" OR "fez uma avaliação"))';
+  '(from:businessprofile-noreply@google.com OR subject:"fez uma avaliação")';
 
 export function getGoogleOAuthConfig(origin?: string): {
   clientId: string;

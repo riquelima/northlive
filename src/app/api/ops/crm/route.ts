@@ -1,14 +1,6 @@
 import { NextResponse } from "next/server";
-import type { LeadStatus } from "@/lib/north-live/types";
 import { getServerSession } from "@/lib/server/auth";
 import { saveState } from "@/lib/server/store";
-
-const VALID_LEAD_STATUSES = new Set<LeadStatus>([
-  "new",
-  "contacted",
-  "won",
-  "lost",
-]);
 
 export async function POST(request: Request) {
   const session = await getServerSession();
@@ -17,24 +9,11 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json().catch(() => ({}))) as {
-    leadId?: string;
-    leadStatus?: LeadStatus;
     commissionPct?: number;
   };
 
   const nextState = await saveState((cur) => {
     const updated = { ...cur };
-    if (
-      typeof body.leadId === "string" &&
-      body.leadId.trim() &&
-      body.leadStatus &&
-      VALID_LEAD_STATUSES.has(body.leadStatus)
-    ) {
-      updated.leadStatuses = {
-        ...(cur.leadStatuses || {}),
-        [body.leadId.trim()]: body.leadStatus,
-      };
-    }
     if (
       typeof body.commissionPct === "number" &&
       Number.isFinite(body.commissionPct)
@@ -46,7 +25,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    leadStatuses: nextState.leadStatuses || {},
     commissionPct: nextState.commissionPct ?? 50,
   });
 }

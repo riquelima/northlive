@@ -54,7 +54,6 @@ export const ALERT_KIND_META: Partial<
   bdec: { label: "Profissional recusou", tab: "a", hex: "#D93636" },
   acc: { label: "Profissional aceitou", tab: "a", hex: "#1F9D5A" },
   chk: { label: "Checklist concluído", tab: "a", hex: "#1F9D5A" },
-  lead: { label: "Lead novo", tab: "a", hex: "#0A7A92" },
   deact: { label: "Cliente quer desativar conta", tab: "a", hex: "#D93636" },
   sys: { label: "Aviso do sistema", tab: "a", hex: "#64748B" },
   other: { label: "Outro aviso", tab: "a", hex: "#64748B" },
