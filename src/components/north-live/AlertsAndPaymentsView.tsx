@@ -242,7 +242,10 @@ export function AlertsAndPaymentsView({
       .filter((a) => {
         if (dismissedAlerts?.[a.id]) return false;
         const meta = ALERT_KIND_META[a.k];
-        return meta?.tab === tabKey && a.t > cutoff;
+        if (!meta) return false;
+        // Alertas espelha tudo (agenda, pagamentos e reviews); Pagamentos só "p".
+        const matchesTab = tabKey === "a" || meta.tab === tabKey;
+        return matchesTab && a.t > cutoff;
       })
       .sort((a, b) => b.t - a.t);
   }, [alerts, dismissedAlerts, nowMs, tabKey]);
@@ -276,7 +279,7 @@ export function AlertsAndPaymentsView({
         </h2>
         <p className="text-xs text-[var(--nl-muted)] mt-0.5 leading-relaxed">
           {mode === "alertas"
-            ? "Últimos 7 dias: cancelamentos, pedidos de cancelamento, reagendamentos, reservas novas, sem profissional, atrasos e sistema."
+            ? "Últimos 7 dias: agendamentos, cancelamentos, pagamentos, depósitos e reviews, em ordem de chegada."
             : "Últimos 7 dias: Square, Venmo, Zelle manual, depósitos, cartão recusado, cartão novo, dinheiro/cheque, gorjetas e faturas."}
         </p>
       </div>

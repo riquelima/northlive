@@ -434,7 +434,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       if (etParts(item.t).key !== todayParts.key) continue;
       if (!CRITICAL_ALERT_KINDS.has(item.k)) continue;
       const meta = ALERT_KIND_META[item.k];
-      if (meta?.tab === "a") aCount++;
+      if (meta) aCount++;
       if (meta?.tab === "p") pCount++;
     }
     return { alertBadgeCount: aCount, payBadgeCount: pCount };
@@ -477,7 +477,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             if (etParts(item.t).key !== todayKey) continue;
             if (!CRITICAL_ALERT_KINDS.has(item.k)) continue;
             const meta = ALERT_KIND_META[item.k];
-            if (meta?.tab === "a" || meta?.tab === "p") remaining++;
+            if (meta) remaining++;
           }
         }
         syncAppBadge(remaining);
