@@ -142,6 +142,7 @@ export function AgendaView({
     Record<string, { amount: string; method: string }>
   >({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [confirmPulse, setConfirmPulse] = useState<Record<string, number>>({});
 
   const today = etParts(nowMs);
   const isToday = selectedDay === today.key;
@@ -429,18 +430,26 @@ export function AgendaView({
                           key={opt.id}
                           type="button"
                           aria-pressed={active}
-                          onClick={() => void onSetConfirmation(o.k, opt.id)}
+                          onClick={() => {
+                            setConfirmPulse((prev) => ({
+                              ...prev,
+                              [o.k]: (prev[o.k] || 0) + 1,
+                            }));
+                            void onSetConfirmation(o.k, opt.id);
+                          }}
                           className={`min-h-[40px] rounded-full border nl-label nl-press inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
                             active
                               ? opt.active
                               : "border-[var(--nl-primary)]/35 bg-[var(--nl-fill)]/10 text-[var(--nl-soft)]"
                           }`}
                         >
-                          <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
                           <span
-                            key={active ? opt.activeLabel : opt.label}
-                            className={active ? "nl-confirm-pop" : undefined}
+                            key={`${opt.id}-${active ? "on" : "off"}-${confirmPulse[o.k] || 0}`}
+                            className={`inline-flex items-center gap-1.5 ${
+                              active ? "nl-confirm-pop" : ""
+                            }`}
                           >
+                            <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
                             {active ? opt.activeLabel : opt.label}
                           </span>
                         </button>
