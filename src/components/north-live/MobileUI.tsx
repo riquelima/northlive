@@ -133,7 +133,7 @@ export function SolidChip({
   return (
     <span
       style={{ backgroundColor: hex, color: chipTextColor(hex) }}
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full nl-label whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full nl-label whitespace-nowrap ${className}`}
     >
       {children}
     </span>
