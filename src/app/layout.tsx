@@ -1,12 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins } from "next/font/google";
+import {
+  Instrument_Sans,
+  Spline_Sans_Mono,
+  Wix_Madefor_Display,
+} from "next/font/google";
 import { IosViewportLock } from "@/components/north-live/IosViewportLock";
 import "./globals.css";
 
-const poppins = Poppins({
+const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-poppins",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-instrument-sans",
+  display: "swap",
+});
+
+const wixMadefor = Wix_Madefor_Display({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-wix-madefor",
+  display: "swap",
+});
+
+const splineMono = Spline_Sans_Mono({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-spline-mono",
   display: "swap",
 });
 
@@ -40,7 +58,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#0A2E3C",
+  themeColor: "#031E29",
 };
 
 export default function RootLayout({
@@ -49,7 +67,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={poppins.variable}>
+    <html
+      lang="pt-BR"
+      className={`${instrumentSans.variable} ${wixMadefor.variable} ${splineMono.variable}`}
+    >
       <body className="antialiased selection:bg-[#0EC0E0]/30">
         <IosViewportLock />
         {children}

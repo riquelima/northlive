@@ -791,7 +791,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       {/* Native fixed mobile shell: header locked top, main scrolls inside, nav locked bottom */}
       <div className="w-full max-w-[520px] mx-auto h-full flex flex-col bg-[var(--nl-bg)] sm:shadow-2xl sm:border-x sm:border-[var(--nl-border)] overflow-hidden">
         {/* Fixed Deep Navy Brand Header */}
-        <header className="nl-app-header flex-none z-30 bg-[#0A2E3C] text-white pt-[max(12px,env(safe-area-inset-top))] pb-3 shadow-md">
+        <header className="nl-app-header flex-none z-30 bg-[#031E29]/80 backdrop-blur-2xl text-white pt-[max(12px,env(safe-area-inset-top))] pb-3 border-b border-[#1D6480]/40">
           <div className="nl-header-content nl-shell-gutter">
             {/* Top row */}
             <div className="nl-header-row flex items-center justify-between gap-2">
@@ -1150,9 +1150,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         <nav
           aria-label="Seções"
           onPointerDown={primeNavAudio}
-          className="nl-bottom-nav flex-none z-40 w-full bg-[var(--nl-surface)]/95 backdrop-blur-xl border-t border-[var(--nl-border)] pb-[env(safe-area-inset-bottom,0px)]"
+          className="nl-bottom-nav flex-none z-40 w-full px-3 pt-1 pb-[max(10px,env(safe-area-inset-bottom))]"
         >
-          <div className={`grid ${isAdmin ? "grid-cols-5" : "grid-cols-3"}`}>
+          <div
+            className={`grid ${isAdmin ? "grid-cols-5" : "grid-cols-3"} gap-0.5 p-1.5 rounded-full border border-[#1D6480]/55 bg-[#0A2E3C]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
+          >
             {(isAdmin
               ? ([
                   { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
@@ -1178,20 +1180,15 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     setTab(id);
                     mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
                   }}
-                  className={`nl-tab-button relative min-h-[58px] py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold nl-tap-sm ${
+                  className={`nl-tab-button relative min-h-[52px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 rounded-full border text-[10.5px] font-semibold nl-tap-sm transition-colors ${
                     active
-                      ? "text-[#0A7A92] dark:text-[#0EC0E0]"
-                      : "text-[var(--nl-muted)]"
+                      ? "bg-[#0EC0E0]/20 text-[#46D3EC] border-[#0EC0E0]/40"
+                      : "text-[#9BB8C4] border-transparent"
                   }`}
                 >
-                  <span
-                    className={`absolute top-0 left-1/4 right-1/4 h-[3px] rounded-b-full bg-[#0EC0E0] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                      active ? "opacity-100 scale-x-100" : "opacity-0 scale-x-0"
-                    }`}
-                  />
                   <div
                     className={`relative transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      active ? "scale-110 -translate-y-0.5" : "scale-100"
+                      active ? "scale-105" : "scale-100"
                     }`}
                   >
                     <Icon className="w-5 h-5" aria-hidden="true" />

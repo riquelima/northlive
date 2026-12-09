@@ -47,7 +47,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
   }
 
   return (
-    <div className="h-[100dvh] w-full overflow-y-auto overscroll-y-contain nl-scroll-region flex flex-col justify-between bg-[#06212C] text-white px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
+    <div className="h-[100dvh] w-full overflow-y-auto overscroll-y-contain nl-scroll-region flex flex-col justify-between bg-gradient-to-b from-[#031E29] via-[#06212C] to-[#0A2E3C] text-white px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-[430px] mx-auto flex-1 flex flex-col justify-center py-6 nl-screen-enter">
         {/* Top brand card */}
         <div className="flex flex-col items-center text-center mb-7">
@@ -59,10 +59,13 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
             alt="North Cleaning ATL"
             className="h-12 w-auto object-contain brightness-110"
           />
+          <p className="text-[13px] text-[#9BB8C4] mt-2.5">
+            Central ao vivo de agenda, cleaners e pagamentos
+          </p>
         </div>
 
         {/* Login card */}
-        <div className="rounded-3xl bg-[#0A2E3C] border border-[#1D6480]/50 p-5 shadow-2xl">
+        <div className="rounded-[28px] bg-[#06212C]/80 backdrop-blur-2xl border border-[#1D6480]/45 p-5 shadow-2xl">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
@@ -139,7 +142,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[50px] rounded-xl bg-[#0EC0E0] hover:bg-[#46D3EC] text-[#06212C] font-bold text-base shadow-lg shadow-[#0EC0E0]/25 nl-tap disabled:opacity-60"
+              className="w-full min-h-[50px] rounded-xl bg-gradient-to-r from-[#8DDDF0] to-[#0EC0E0] hover:from-[#A6E8F7] hover:to-[#46D3EC] text-[#031E29] font-bold text-base shadow-lg shadow-[#0EC0E0]/25 nl-tap disabled:opacity-60"
             >
               {loading ? "Entrando…" : "Entrar"}
             </button>

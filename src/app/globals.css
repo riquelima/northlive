@@ -25,11 +25,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --nl-bg: #07161e;
-    --nl-surface: #0c232f;
-    --nl-surface-muted: #112d3c;
-    --nl-border: #1a3c4d;
-    --nl-ink: #edf7fa;
+    --nl-bg: #031e29;
+    --nl-surface: #06212c;
+    --nl-surface-muted: #0a2e3c;
+    --nl-border: #12495e;
+    --nl-ink: #f4fafd;
     --nl-muted: #9bb8c4;
   }
 }
@@ -73,10 +73,17 @@ body {
   inset: 0;
   background: var(--nl-bg);
   color: var(--nl-ink);
-  font-family: var(--font-poppins), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-family: var(--font-instrument-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
   overscroll-behavior: none;
   touch-action: pan-x pan-y;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+.nl-display {
+  font-family: var(--font-wix-madefor), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  letter-spacing: -0.01em;
 }
 
 .nl-scroll-region {
@@ -113,7 +120,7 @@ body {
 @keyframes nl-screen-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.992);
+    transform: translate3d(16px, 0, 0) scale(0.995);
   }
   to {
     opacity: 1;
