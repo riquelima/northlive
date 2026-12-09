@@ -142,7 +142,7 @@ export function AgendaView({
     Record<string, { amount: string; method: string }>
   >({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [confirmPulse, setConfirmPulse] = useState<Record<string, number>>({});
+  const [editKey, setEditKey] = useState<string | null>(null);
 
   const today = etParts(nowMs);
   const isToday = selectedDay === today.key;
@@ -417,45 +417,67 @@ export function AgendaView({
                     ) : null}
                   </div>
 
-                  <div
-                    role="group"
-                    aria-label="Confirmação da reserva"
-                    className="grid grid-cols-2 gap-2"
-                  >
-                    {CONFIRMATION_OPTIONS.map((opt) => {
-                      const current = confirmations[o.k]?.status ?? null;
-                      const active = current === opt.id;
+                  {(() => {
+                    const current = confirmations[o.k]?.status ?? null;
+                    const editing = editKey === o.k;
+
+                    if (current && !editing) {
+                      const opt =
+                        CONFIRMATION_OPTIONS.find((op) => op.id === current) ??
+                        CONFIRMATION_OPTIONS[0];
                       return (
                         <button
-                          key={opt.id}
                           type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            setConfirmPulse((prev) => ({
-                              ...prev,
-                              [o.k]: (prev[o.k] || 0) + 1,
-                            }));
-                            void onSetConfirmation(o.k, opt.id);
-                          }}
-                          className={`min-h-[40px] rounded-full border nl-label nl-press inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
-                            active
-                              ? opt.active
-                              : "border-[var(--nl-primary)]/35 bg-[var(--nl-fill)]/10 text-[var(--nl-soft)]"
+                          aria-pressed="true"
+                          aria-label={`${opt.activeLabel}. Toque para alterar.`}
+                          onClick={() => setEditKey(o.k)}
+                          className={`w-full min-h-[44px] rounded-full border nl-label inline-flex items-center justify-center ${
+                            opt.active
+                          } ${
+                            opt.id === "confirmed"
+                              ? "nl-confirm-expand-left"
+                              : "nl-confirm-expand-right"
                           }`}
                         >
-                          <span
-                            key={`${opt.id}-${active ? "on" : "off"}-${confirmPulse[o.k] || 0}`}
-                            className={`inline-flex items-center gap-1.5 ${
-                              active ? "nl-confirm-pop" : ""
-                            }`}
-                          >
+                          <span className="nl-confirm-label inline-flex items-center gap-1.5">
                             <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                            {active ? opt.activeLabel : opt.label}
+                            {opt.activeLabel}
                           </span>
                         </button>
                       );
-                    })}
-                  </div>
+                    }
+
+                    return (
+                      <div
+                        role="group"
+                        aria-label="Confirmação da reserva"
+                        className="grid grid-cols-2 gap-2 nl-drawer-open"
+                      >
+                        {CONFIRMATION_OPTIONS.map((opt) => {
+                          const active = current === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setEditKey(null);
+                                void onSetConfirmation(o.k, opt.id);
+                              }}
+                              className={`min-h-[40px] rounded-full border nl-label nl-press inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+                                active
+                                  ? opt.active
+                                  : "border-[var(--nl-primary)]/35 bg-[var(--nl-fill)]/10 text-[var(--nl-soft)]"
+                              }`}
+                            >
+                              <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </footer>
 
                 {/* Expanded detail drawer */}
