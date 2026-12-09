@@ -5,11 +5,11 @@ import { createClient } from "@supabase/supabase-js";
 import {
   AlertTriangle,
   ArrowDown,
-  Award,
+  BadgeCheck,
+  Banknote,
   Bell,
   CalendarDays,
   CalendarRange,
-  DollarSign,
   RefreshCw,
   Settings,
   X,
@@ -31,13 +31,7 @@ import {
   CRITICAL_ALERT_KINDS,
   isBookingVisible,
 } from "@/lib/north-live/schedule-engine";
-import {
-  addDays,
-  etParts,
-  formatTime,
-  shortDate,
-  weekdayShort,
-} from "@/lib/north-live/time";
+import { etParts } from "@/lib/north-live/time";
 import type {
   AlertItem,
   BookingConfirmation,
@@ -47,7 +41,7 @@ import type {
   StatusEvent,
   UserSession,
 } from "@/lib/north-live/types";
-import { AdminGoogleModal } from "./AdminGoogleModal";
+import { SettingsView } from "./SettingsView";
 import { AgendaView } from "./AgendaView";
 import { AlertsAndPaymentsView } from "./AlertsAndPaymentsView";
 import { BrandSparkleIcon, GoogleLogoIcon } from "./BrandLogo";
@@ -57,7 +51,7 @@ import { NotificationPromptBanner } from "./NotificationPromptBanner";
 import { QualityHubView } from "./QualityHubView";
 import { SplashLaunchScreen } from "./SplashLaunchScreen";
 import { TabErrorBoundary } from "./TabErrorBoundary";
-import { TeamsModal } from "./TeamsModal";
+import { TeamsView } from "./TeamsView";
 import { WeekOverviewView } from "./WeekOverviewView";
 
 type TabId = "agenda" | "semana" | "alertas" | "pag" | "rev";
@@ -129,10 +123,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
 
   const [tab, setTab] = useState<TabId>("agenda");
+  const [screen, setScreen] = useState<"tabs" | "settings" | "teams">("tabs");
+  const [navDir, setNavDir] = useState<"forward" | "back">("forward");
   const [selectedDay, setSelectedDay] = useState<string>(() => etParts(Date.now()).key);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [teamsOpen, setTeamsOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
   const [splashActive, setSplashActive] = useState(false);
   const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
   const [dismissedAlerts, setDismissedAlerts] = useState<Record<string, 1>>({});
@@ -329,10 +323,35 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     if (!pullRefreshingRef.current) setPull(0);
   }, [setPull]);
 
-  const openTeamsFromSettings = useCallback(() => {
-    setAdminOpen(false);
-    window.setTimeout(() => setTeamsOpen(true), 260);
+  const openSettings = useCallback(() => {
+    setNavDir("forward");
+    setScreen("settings");
   }, []);
+
+  const openTeams = useCallback(() => {
+    setNavDir("forward");
+    setScreen("teams");
+  }, []);
+
+  const backFromTeams = useCallback(() => {
+    setNavDir("back");
+    setScreen("settings");
+  }, []);
+
+  const backToTabs = useCallback(() => {
+    setNavDir("back");
+    setScreen("tabs");
+  }, []);
+
+  const switchTab = useCallback(
+    (id: TabId) => {
+      const order: TabId[] = ["agenda", "semana", "alertas", "pag", "rev"];
+      setNavDir(order.indexOf(id) >= order.indexOf(tab) ? "forward" : "back");
+      setTab(id);
+      setScreen("tabs");
+    },
+    [tab],
+  );
 
   // Boot + handle OAuth callback & notification deep-links (`?tab=...`, `?gmail=connected`)
   useEffect(() => {
@@ -488,20 +507,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   }, [sessionEmail, sessionRole, data?.gmailConnected, syncing, fetchLive, pushToast]);
 
   const todayParts = etParts(nowMs);
-  const daysStrip = useMemo(() => {
-    const base = etParts(nowMs);
-    return Array.from({ length: 8 }, (_, i) => addDays(base, i));
-  }, [nowMs]);
 
   useEffect(() => {
     setDismissedAlerts(readDismissedAlerts());
   }, []);
-
-  useEffect(() => {
-    if (!daysStrip.some((d) => d.key === selectedDay)) {
-      setSelectedDay(todayParts.key);
-    }
-  }, [daysStrip, selectedDay, todayParts.key]);
 
   const { alertBadgeCount, payBadgeCount } = useMemo(() => {
     if (!data) return { alertBadgeCount: 0, payBadgeCount: 0 };
@@ -682,7 +691,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    setAdminOpen(false);
+    setScreen("tabs");
     setSession(null);
     setData(null);
   }
@@ -759,6 +768,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         onSuccess={(user) => {
           setSession(user);
           setTab("agenda");
+          setScreen("tabs");
+          setNavDir("forward");
           setLoading(true);
           setSplashActive(true);
           void fetchLive(true);
@@ -770,156 +781,104 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const isAdmin = session.role === "admin";
   const allBookings = data ? Object.values(data.O) : [];
   const gmailConnected = Boolean(data?.gmailConnected);
-  const liveLabel = isAdmin
-    ? syncing
-      ? "Sincronizando Gmail…"
-      : gmailConnected
-        ? data?.lastSyncAt
-          ? `Ao vivo · ${formatTime(etParts(data.lastSyncAt).min)}`
-          : "Gmail conectado"
-        : "Gmail pendente"
+  const headerStatus = !isAdmin
+    ? "Ao vivo · Atlanta"
     : syncing
-      ? "Atualizando agenda…"
-      : gmailConnected
-        ? data?.lastSyncAt
-          ? `Agenda ao vivo · ${formatTime(etParts(data.lastSyncAt).min)}`
-          : "Agenda conectada"
-        : "Agenda da Equipe";
+      ? "Sincronizando Gmail…"
+      : data?.lastSyncStatus === "error"
+        ? "Falha ao sincronizar"
+        : gmailConnected
+          ? "Ao vivo · Atlanta"
+          : "Gmail pendente";
+
+  const tabLabels: Record<TabId, string> = {
+    agenda: "Agenda",
+    semana: "Semana",
+    alertas: "Alertas",
+    pag: "Caixa",
+    rev: "Qualidade",
+  };
 
   return (
-    <div className="nl-app-shell h-[100dvh] w-full overflow-hidden bg-[var(--nl-bg)] text-[var(--nl-ink)] flex flex-col">
-      {/* Native fixed mobile shell: header locked top, main scrolls inside, nav locked bottom */}
-      <div className="w-full max-w-[520px] mx-auto h-full flex flex-col bg-[var(--nl-bg)] sm:shadow-2xl sm:border-x sm:border-[var(--nl-border)] overflow-hidden">
-        {/* Fixed Deep Navy Brand Header */}
-        <header className="nl-app-header flex-none z-30 bg-[#031E29]/80 backdrop-blur-2xl text-white pt-[max(12px,env(safe-area-inset-top))] pb-3 border-b border-[#1D6480]/40">
-          <div className="nl-header-content nl-shell-gutter">
-            {/* Top row */}
-            <div className="nl-header-row flex items-center justify-between gap-2">
-              <div className="nl-header-brand flex items-center gap-2.5 min-w-0">
-                <BrandSparkleIcon className="nl-brand-icon w-9 h-9 rounded-xl shadow-xs flex-none" />
-                <div className="nl-header-copy min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h1 className="nl-header-title text-[19px] font-extrabold tracking-tight leading-none">
-                      North Live
-                    </h1>
-                    {!isAdmin ? (
-                      <span className="px-2 py-0.5 rounded-full bg-[#0EC0E0]/20 border border-[#0EC0E0]/40 text-[#46D3EC] text-[10px] font-extrabold uppercase tracking-wider leading-none">
-                        Equipe
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span
-                      className={`w-2 h-2 rounded-full flex-none ${
-                        syncing
-                          ? "bg-[#F3C35B]"
-                          : data?.lastSyncStatus === "error"
-                            ? "bg-[#FF8B8B]"
-                            : gmailConnected
-                              ? "bg-[#0EC0E0] nl-live-dot"
-                              : "bg-[#F3C35B]"
-                      }`}
+    <div className="nl-app-shell h-[100dvh] w-full overflow-hidden nl-app-bg text-[var(--nl-ink)] flex flex-col">
+      <div className="w-full max-w-[520px] mx-auto h-full flex flex-col bg-transparent sm:shadow-2xl sm:border-x sm:border-[var(--nl-border)] overflow-hidden relative">
+        <div className="nl-atmosphere" aria-hidden="true" />
+
+        {screen === "tabs" ? (
+          <header className="nl-app-header relative flex-none z-30 nl-glass-header text-white pt-[max(10px,env(safe-area-inset-top))] pb-3">
+            <div className="px-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <BrandSparkleIcon className="w-9 h-9 rounded-[8px] shrink-0 shadow-sm" />
+                  <div className="min-w-0">
+                    <img
+                      src="/brand/north-cleaning-atl-logo.webp"
+                      alt="North Cleaning ATL"
+                      className="h-5 w-auto object-contain"
                     />
-                    <span className="nl-header-live text-[11.5px] font-medium text-[#D7E5EA] truncate tabular-nums">
-                      {liveLabel}
-                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      {!isAdmin ? (
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec] text-[9px] font-extrabold uppercase tracking-wider leading-none">
+                          Equipe
+                        </span>
+                      ) : null}
+                      <p className="nl-label text-[#8dddf0] truncate">{headerStatus}</p>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="nl-header-actions flex items-center gap-1.5 flex-none">
-                <button
-                  type="button"
-                  onClick={() => setAdminOpen(true)}
-                  aria-label={isAdmin ? "Conta, conexão Google e equipes" : "Conta da equipe"}
-                  className="w-11 min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center nl-tap relative"
-                >
-                  <Settings className="w-4 h-4 text-[#D7E5EA]" aria-hidden="true" />
-                  {!gmailConnected && isAdmin ? (
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#E2701A] border-2 border-[#0A2E3C] absolute -top-0.5 -right-0.5" />
+                <div className="flex items-center gap-2 flex-none">
+                  {isAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => void triggerSync(false)}
+                      disabled={syncing}
+                      aria-label="Sincronizar agenda"
+                      className="nl-icon-btn"
+                    >
+                      <RefreshCw
+                        className={`w-[19px] h-[19px] text-[#46d3ec] ${syncing ? "animate-spin" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </button>
                   ) : null}
-                </button>
+                  <button
+                    type="button"
+                    onClick={openSettings}
+                    aria-label="Abrir configurações"
+                    className="nl-icon-btn relative"
+                  >
+                    <Settings className="w-[19px] h-[19px]" aria-hidden="true" />
+                    {!gmailConnected && isAdmin ? (
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#e2701a] border-2 border-[#031e29] absolute -top-0.5 -right-0.5" />
+                    ) : null}
+                  </button>
+                </div>
               </div>
             </div>
+          </header>
+        ) : null}
 
-            {/* 8-Day Horizontal Strip (Hoje + 7 dias) */}
-            <div
-              className="nl-day-strip flex gap-2 overflow-x-auto no-scrollbar mt-3 pb-0.5"
-              aria-label="Dias da semana"
-            >
-              {daysStrip.map((day, idx) => {
-                const active = selectedDay === day.key;
-                const count = allBookings.filter(
-                  (o) =>
-                    o.day === day.key &&
-                    isBookingVisible(o, data?.hiddenBookings || {}, nowMs),
-                ).length;
-
-                return (
-                  <button
-                    key={day.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      setSelectedDay(day.key);
-                      setTab("agenda");
-                      if (tab !== "agenda") {
-                        mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-                      }
-                    }}
-                    className={`nl-day-item flex-none min-w-[78px] rounded-2xl px-3 py-2 text-left border nl-tap ${
-                      active
-                        ? "bg-white text-[#0A2E3C] border-white shadow-sm"
-                        : "bg-white/10 text-white border-white/15 hover:bg-white/15"
-                    }`}
-                  >
-                    <span
-                      className={`nl-day-label block text-[11px] font-medium ${
-                        active ? "text-[#086A80]" : "text-[#B3C8D1]"
-                      }`}
-                    >
-                      {idx === 0 ? "hoje" : weekdayShort(day)} {shortDate(day.key)}
-                    </span>
-                    <b className="nl-day-count block text-[19px] font-extrabold leading-tight tabular-nums mt-0.5">
-                      {count}
-                    </b>
-                    <span
-                      className={`nl-day-caption block text-[10.5px] ${
-                        active ? "text-[#52666e]" : "text-[#B3C8D1]"
-                      }`}
-                    >
-                      limpezas
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </header>
-
-        {/* Main Scrollable Body */}
         <main
           ref={mainScrollRef}
           onTouchStart={handlePullStart}
           onTouchMove={handlePullMove}
           onTouchEnd={handlePullEnd}
           onTouchCancel={handlePullCancel}
-          className="nl-main-scroll nl-shell-gutter relative flex-1 min-h-0 overflow-y-auto overscroll-y-contain nl-scroll-region pt-4 pb-6"
+          className="nl-main-scroll relative flex-1 min-h-0 overflow-y-auto overscroll-y-contain nl-scroll-region px-4 pt-4 pb-6"
         >
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center"
             style={{
-              opacity: pullRefreshing
-                ? 1
-                : Math.min(1, pullDistance / 64),
+              opacity: pullRefreshing ? 1 : Math.min(1, pullDistance / 64),
               transform: `translate3d(0, ${pullDistance - 48}px, 0)`,
               transition: pullStartRef.current
                 ? "none"
                 : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
             }}
           >
-            <span className="w-9 h-9 rounded-full bg-[var(--nl-surface)] border border-[var(--nl-border)] shadow-md flex items-center justify-center text-[#0A7A92] dark:text-[#46D3EC]">
+            <span className="w-9 h-9 rounded-full bg-[var(--nl-surface)] border border-[var(--nl-border)] shadow-md flex items-center justify-center text-[#46d3ec]">
               {pullRefreshing ? (
                 <RefreshCw className="w-4 h-4 animate-spin" />
               ) : (
@@ -944,302 +903,298 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
               willChange: pullDistance > 0 ? "transform" : undefined,
             }}
           >
-          {/* Live Real-Time In-App Notification Toasts */}
-          {liveToasts.length > 0 ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="space-y-2"
-            >
-              {liveToasts.map((toast) => (
-                <div
-                  key={toast.id}
-                  style={{ borderLeftColor: toast.color }}
-                  className="nl-toast-enter rounded-2xl bg-[#0A2E3C] text-white border border-[#0EC0E0]/40 border-l-[6px] p-3.5 shadow-xl flex items-start justify-between gap-2.5"
-                >
+            {liveToasts.length > 0 ? (
+              <div role="status" aria-live="polite" className="space-y-2">
+                {liveToasts.map((toast) => (
+                  <div
+                    key={toast.id}
+                    style={{ borderLeftColor: toast.color }}
+                    className="nl-toast-enter rounded-[20px] bg-[#0a2e3c] text-white border border-[#0ec0e0]/40 border-l-[6px] p-3.5 shadow-xl flex items-start justify-between gap-2.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        switchTab(toast.targetTab);
+                        setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id));
+                      }}
+                      className="flex-1 text-left min-w-0"
+                    >
+                      <div className="min-w-0">
+                        <b className="block text-xs font-bold leading-snug">
+                          {toast.title}
+                        </b>
+                        {toast.body ? (
+                          <span className="block text-[11.5px] text-[#d7e5ea] mt-0.5">
+                            {toast.body}
+                          </span>
+                        ) : null}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Dispensar alerta"
+                      onClick={() =>
+                        setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id))
+                      }
+                      className="w-11 h-11 -mr-1 -mt-1 rounded-full flex items-center justify-center text-[#9bb8c4] flex-none"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {!pushBannerDismissed ? (
+              <NotificationPromptBanner
+                caps={pushCaps}
+                onEnablePush={handleEnablePush}
+                onDismiss={() => setPushBannerDismissed(true)}
+              />
+            ) : null}
+
+            {bannerInfo ? (
+              <div className="rounded-[20px] bg-[#0a2e3c] text-white px-4 py-3 text-xs font-semibold flex items-center gap-2.5 shadow-sm border border-[#0ec0e0]/40">
+                <RefreshCw className="w-4 h-4 text-[#0ec0e0] animate-spin flex-none" />
+                <span>{bannerInfo}</span>
+              </div>
+            ) : null}
+
+            {bannerError || data?.lastSyncError ? (
+              <div className="rounded-[20px] bg-[#d93636]/10 border border-[#d93636]/30 text-[#ffb4ab] px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertTriangle className="w-4 h-4 flex-none" aria-hidden="true" />
+                  <span className="truncate">{bannerError || data?.lastSyncError}</span>
+                </div>
+                {session.role === "admin" ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setTab(toast.targetTab);
-                      setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id));
-                    }}
-                    className="flex-1 text-left min-w-0"
+                    onClick={openSettings}
+                    className="flex-none font-bold underline"
                   >
-                    <div className="min-w-0">
-                      <b className="block text-xs font-bold leading-snug">
-                        {toast.title}
-                      </b>
-                      {toast.body ? (
-                        <span className="block text-[11.5px] text-[#D7E5EA] mt-0.5">
-                          {toast.body}
-                        </span>
-                      ) : null}
-                    </div>
+                    Configurar
                   </button>
-                  <button
-                    type="button"
-                    aria-label="Dispensar alerta"
-                    onClick={() =>
-                      setLiveToasts((prev) => prev.filter((t) => t.id !== toast.id))
-                    }
-                    className="w-11 h-11 -mr-1 -mt-1 rounded-lg flex items-center justify-center text-[#B3C8D1] hover:bg-white/10 flex-none"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {/* iPhone PWA Install & Notification Permission Banner */}
-          {!pushBannerDismissed ? (
-            <NotificationPromptBanner
-              caps={pushCaps}
-              onEnablePush={handleEnablePush}
-              onDismiss={() => setPushBannerDismissed(true)}
-            />
-          ) : null}
-
-          {/* Status / Error Banners */}
-          {bannerInfo ? (
-            <div className="rounded-2xl bg-[#0A2E3C] text-white px-4 py-3 text-xs font-semibold flex items-center gap-2.5 shadow-sm border border-[#0EC0E0]/40">
-              <RefreshCw className="w-4 h-4 text-[#0EC0E0] animate-spin flex-none" />
-              <span>{bannerInfo}</span>
-            </div>
-          ) : null}
-
-          {bannerError || data?.lastSyncError ? (
-            <div className="rounded-2xl bg-[#D93636]/10 border border-[#D93636]/30 text-[#B3261E] dark:text-[#FFB4AB] px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <AlertTriangle className="w-4 h-4 flex-none" aria-hidden="true" />
-                <span className="truncate">{bannerError || data?.lastSyncError}</span>
+                ) : null}
               </div>
-              {session.role === "admin" ? (
-                <button
-                  type="button"
-                  onClick={() => setAdminOpen(true)}
-                  className="flex-none font-bold underline"
+            ) : null}
+
+            {!loading && session.role === "admin" && !gmailConnected ? (
+              <div className="nl-glass-card p-5 space-y-3">
+                <div className="flex items-start gap-3">
+                  <BrandSparkleIcon className="w-10 h-10 rounded-xl flex-none" />
+                  <div>
+                    <h2 className="nl-headline text-[var(--nl-ink)]">
+                      Conecte o Gmail para subir os dados ao vivo
+                    </h2>
+                    <p className="nl-body-sm text-[var(--nl-muted)] mt-1">
+                      Autorize a conta <b>contact@northcleaningatl.com</b> com o Google
+                      uma única vez. Assim que conectar, todas as limpezas, alertas,
+                      Square, Venmo e reviews sobem automaticamente.
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="/api/auth/google"
+                  className="w-full min-h-[48px] rounded-full bg-white text-[#0a2e3c] font-bold text-sm flex items-center justify-center gap-2.5 shadow-md nl-press"
                 >
-                  Configurar
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* Prominent Google Connect CTA when Admin logged in and Gmail is not connected yet */}
-          {!loading && session.role === "admin" && !gmailConnected ? (
-            <div className="rounded-3xl bg-gradient-to-br from-[#0A2E3C] to-[#12495E] text-white p-5 shadow-lg border border-[#0EC0E0]/30 space-y-3">
-              <div className="flex items-start gap-3">
-                <BrandSparkleIcon className="w-10 h-10 rounded-xl flex-none" />
-                <div>
-                  <h2 className="text-base font-bold leading-snug">
-                    Conecte o Gmail para subir os dados ao vivo
-                  </h2>
-                  <p className="text-xs text-[#D7E5EA] mt-1 leading-relaxed">
-                    Autorize a conta <b>contact@northcleaningatl.com</b> com o Google uma única vez. Assim que conectar, todas as limpezas, alertas, Square, Venmo e reviews sobem automaticamente.
-                  </p>
-                </div>
+                  <GoogleLogoIcon className="w-5 h-5" />
+                  Logar com Google e Sincronizar
+                </a>
               </div>
+            ) : null}
 
-              <a
-                href="/api/auth/google"
-                className="w-full min-h-[48px] rounded-2xl bg-white hover:bg-[#F4FAFD] text-[#12222A] font-bold text-sm flex items-center justify-center gap-2.5 shadow-md nl-tap"
+            {loading ? (
+              <div className="space-y-2.5">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="h-24 rounded-[20px] bg-[var(--nl-surface)] border border-[var(--nl-border)] animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : data ? (
+              <TabErrorBoundary
+                resetKey={screen === "tabs" ? tab : screen}
+                onReset={() => switchTab("agenda")}
               >
-                <GoogleLogoIcon className="w-5 h-5" />
-                Logar com Google e Sincronizar
-              </a>
-            </div>
-          ) : null}
-
-          {loading ? (
-            <div className="space-y-2.5">
-              {[1, 2, 3, 4].map((i) => (
                 <div
-                  key={i}
-                  className="h-24 rounded-2xl bg-[var(--nl-surface)] border border-[var(--nl-border)] animate-pulse"
-                />
-              ))}
-            </div>
-          ) : data ? (
-            <TabErrorBoundary
-              resetKey={tab}
-              onReset={() => setTab("agenda")}
-            >
-              <div key={tab} className="nl-screen-enter">
-              {tab === "agenda" ? (
-                <AgendaView
-                  role={session.role}
-                  selectedDay={selectedDay}
-                  bookingsByKey={data.O}
-                  events={data.EV}
-                  alerts={data.AL}
-                  teams={data.teams}
-                  paidManual={data.paidManual}
-                  hiddenBookings={data.hiddenBookings}
-                  confirmations={data.confirmations}
-                  gmailConnected={gmailConnected}
-                  nowMs={nowMs}
-                  onSaveManualPay={handleSaveManualPay}
-                  onToggleHide={handleToggleHide}
-                  onSetConfirmation={handleSetConfirmation}
-                />
-              ) : null}
+                  key={`${screen}-${screen === "tabs" ? tab : ""}`}
+                  className={navDir === "back" ? "nl-screen-enter-back" : "nl-screen-enter"}
+                >
+                  {screen === "tabs" ? (
+                    <>
+                      {tab === "agenda" ? (
+                        <AgendaView
+                          role={session.role}
+                          selectedDay={selectedDay}
+                          bookingsByKey={data.O}
+                          events={data.EV}
+                          alerts={data.AL}
+                          teams={data.teams}
+                          paidManual={data.paidManual}
+                          hiddenBookings={data.hiddenBookings}
+                          confirmations={data.confirmations}
+                          gmailConnected={gmailConnected}
+                          nowMs={nowMs}
+                          onSaveManualPay={handleSaveManualPay}
+                          onToggleHide={handleToggleHide}
+                          onSetConfirmation={handleSetConfirmation}
+                        />
+                      ) : null}
 
-              {tab === "semana" ? (
-                <WeekOverviewView
-                  role={session.role}
-                  bookingsByKey={data.O}
-                  events={data.EV}
-                  teams={data.teams}
-                  hiddenBookings={data.hiddenBookings}
-                  nowMs={nowMs}
-                  onSelectDay={(dayKey) => {
-                    setSelectedDay(dayKey);
-                    setTab("agenda");
-                    mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                />
-              ) : null}
+                      {tab === "semana" ? (
+                        <WeekOverviewView
+                          role={session.role}
+                          bookingsByKey={data.O}
+                          events={data.EV}
+                          teams={data.teams}
+                          hiddenBookings={data.hiddenBookings}
+                          nowMs={nowMs}
+                          onSelectDay={(dayKey) => {
+                            setSelectedDay(dayKey);
+                            switchTab("agenda");
+                            mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                        />
+                      ) : null}
 
-              {tab === "alertas" ? (
-                <AlertsAndPaymentsView
-                  mode="alertas"
-                  alerts={data.AL}
-                  bookingsByKey={data.O}
-                  hiddenBookings={data.hiddenBookings}
-                  dismissedAlerts={dismissedAlerts}
-                  onDismissAlert={handleDismissAlert}
-                  paidManual={data.paidManual}
-                  nowMs={nowMs}
-                />
-              ) : null}
+                      {tab === "alertas" ? (
+                        <AlertsAndPaymentsView
+                          mode="alertas"
+                          alerts={data.AL}
+                          bookingsByKey={data.O}
+                          hiddenBookings={data.hiddenBookings}
+                          dismissedAlerts={dismissedAlerts}
+                          onDismissAlert={handleDismissAlert}
+                          paidManual={data.paidManual}
+                          nowMs={nowMs}
+                          isAdmin={isAdmin}
+                          onSendBroadcast={handleSendBroadcast}
+                        />
+                      ) : null}
 
-              {isAdmin && tab === "pag" ? (
-                <FinancialHubView
-                  alerts={data.AL}
-                  bookingsByKey={data.O}
-                  events={data.EV}
-                  teams={data.teams}
-                  hiddenBookings={data.hiddenBookings}
-                  dismissedAlerts={dismissedAlerts}
-                  onDismissAlert={handleDismissAlert}
-                  paidManual={data.paidManual}
-                  commissionPct={data.commissionPct ?? 50}
-                  nowMs={nowMs}
-                  onSaveManualPay={handleSaveManualPay}
-                  onUpdateCommission={handleUpdateCommission}
-                />
-              ) : null}
+                      {isAdmin && tab === "pag" ? (
+                        <FinancialHubView
+                          alerts={data.AL}
+                          bookingsByKey={data.O}
+                          events={data.EV}
+                          teams={data.teams}
+                          hiddenBookings={data.hiddenBookings}
+                          dismissedAlerts={dismissedAlerts}
+                          onDismissAlert={handleDismissAlert}
+                          paidManual={data.paidManual}
+                          commissionPct={data.commissionPct ?? 50}
+                          nowMs={nowMs}
+                          onSaveManualPay={handleSaveManualPay}
+                          onUpdateCommission={handleUpdateCommission}
+                        />
+                      ) : null}
 
-              {isAdmin && tab === "rev" ? (
-                <QualityHubView
-                  alerts={data.AL}
-                  events={data.EV}
-                  bookingsByKey={data.O}
-                  teams={data.teams}
-                  nowMs={nowMs}
-                />
-              ) : null}
-              </div>
-            </TabErrorBoundary>
-          ) : null}
+                      {isAdmin && tab === "rev" ? (
+                        <QualityHubView
+                          alerts={data.AL}
+                          events={data.EV}
+                          bookingsByKey={data.O}
+                          teams={data.teams}
+                          nowMs={nowMs}
+                        />
+                      ) : null}
+                    </>
+                  ) : screen === "settings" ? (
+                    <SettingsView
+                      onBack={backToTabs}
+                      backLabel={tabLabels[tab]}
+                      userEmail={session.email}
+                      role={session.role}
+                      gmailConnected={gmailConnected}
+                      gmailEmail={data.gmailEmail}
+                      lastSyncAt={data.lastSyncAt}
+                      pushCaps={pushCaps}
+                      recurring={data.recurring}
+                      onEnablePush={handleEnablePush}
+                      onTestPush={handleTestPush}
+                      onTriggerFullSync={() => triggerSync(true)}
+                      onDisconnectGmail={handleDisconnectGmail}
+                      onSaveRecurring={handleSaveRecurring}
+                      onOpenTeams={openTeams}
+                      onLogout={handleLogout}
+                    />
+                  ) : (
+                    <TeamsView
+                      onBack={backFromTeams}
+                      bookingsByKey={data.O}
+                      events={data.EV}
+                      teams={data.teams}
+                      onSaveTeams={handleSaveTeams}
+                      nowMs={nowMs}
+                    />
+                  )}
+                </div>
+              </TabErrorBoundary>
+            ) : null}
           </div>
         </main>
 
-        {/* iOS Frosted Bottom Tab Bar (permanently locked at shell bottom) */}
-        <nav
-          aria-label="Seções"
-          onPointerDown={primeNavAudio}
-          className="nl-bottom-nav flex-none z-40 w-full px-3 pt-1 pb-[max(10px,env(safe-area-inset-bottom))]"
-        >
-          <div
-            className={`grid ${isAdmin ? "grid-cols-5" : "grid-cols-3"} gap-0.5 p-1.5 rounded-full border border-[#1D6480]/55 bg-[#0A2E3C]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
+        {screen === "tabs" ? (
+          <nav
+            aria-label="Seções"
+            onPointerDown={primeNavAudio}
+            className="nl-bottom-nav relative flex-none z-40 w-full px-3 pt-1 pb-[max(10px,env(safe-area-inset-bottom))]"
           >
-            {(isAdmin
-              ? ([
-                  { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
-                  { id: "semana", label: "Semana", Icon: CalendarRange, badge: 0 },
-                  { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
-                  { id: "pag", label: "Financeiro", Icon: DollarSign, badge: payBadgeCount },
-                  { id: "rev", label: "Qualidade", Icon: Award, badge: 0 },
-                ] as const)
-              : ([
-                  { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
-                  { id: "semana", label: "Semana", Icon: CalendarRange, badge: 0 },
-                  { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
-                ] as const)
-            ).map(({ id, label, Icon, badge }) => {
-              const active = tab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => {
-                    playNavClickSound();
-                    setTab(id);
-                    mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className={`nl-tab-button relative min-h-[52px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 rounded-full border text-[10.5px] font-semibold nl-tap-sm transition-colors ${
-                    active
-                      ? "bg-[#0EC0E0]/20 text-[#46D3EC] border-[#0EC0E0]/40"
-                      : "text-[#9BB8C4] border-transparent"
-                  }`}
-                >
-                  <div
-                    className={`relative transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      active ? "scale-105" : "scale-100"
+            <div
+              className={`mx-auto max-w-[358px] grid ${isAdmin ? "grid-cols-5" : "grid-cols-3"} gap-0.5 p-1.5 rounded-full border border-[#1d6480]/55 bg-[#0a2e3c]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
+            >
+              {(isAdmin
+                ? ([
+                    { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
+                    { id: "semana", label: "Semana", Icon: CalendarRange, badge: 0 },
+                    { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
+                    { id: "pag", label: "Caixa", Icon: Banknote, badge: payBadgeCount },
+                    { id: "rev", label: "Qualidade", Icon: BadgeCheck, badge: 0 },
+                  ] as const)
+                : ([
+                    { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
+                    { id: "semana", label: "Semana", Icon: CalendarRange, badge: 0 },
+                    { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
+                  ] as const)
+              ).map(({ id, label, Icon, badge }) => {
+                const active = tab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => {
+                      playNavClickSound();
+                      switchTab(id);
+                      mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className={`nl-tab-button relative min-h-[48px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 rounded-full border nl-label nl-tap-sm transition-colors ${
+                      active
+                        ? "bg-[#0ec0e0]/20 text-[#46d3ec] border-[#0ec0e0]/35"
+                        : "text-[#9bb8c4] border-transparent"
                     }`}
                   >
-                    <Icon className="w-5 h-5" aria-hidden="true" />
-                    {badge > 0 ? (
-                      <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#D93636] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
-                        {badge}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="nl-tab-label">{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+                    <div
+                      className={`relative transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        active ? "scale-105" : "scale-100"
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" aria-hidden="true" />
+                      {badge > 0 ? (
+                        <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#d93636] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                          {badge}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="nl-tab-label">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        ) : null}
       </div>
-
-      {/* Modals */}
-      {data ? (
-        <>
-          {isAdmin ? (
-            <TeamsModal
-              open={teamsOpen}
-              onClose={() => setTeamsOpen(false)}
-              bookingsByKey={data.O}
-              events={data.EV}
-              teams={data.teams}
-              onSaveTeams={handleSaveTeams}
-            />
-          ) : null}
-          <AdminGoogleModal
-            open={adminOpen}
-            onClose={() => setAdminOpen(false)}
-            userEmail={session.email}
-            role={session.role}
-            gmailConnected={gmailConnected}
-            gmailEmail={data.gmailEmail}
-            lastSyncAt={data.lastSyncAt}
-            recurring={data.recurring}
-            pushCaps={pushCaps}
-            onEnablePush={handleEnablePush}
-            onTestPush={handleTestPush}
-            onSendBroadcast={handleSendBroadcast}
-            onTriggerFullSync={() => triggerSync(true)}
-            onDisconnectGmail={handleDisconnectGmail}
-            onSaveRecurring={handleSaveRecurring}
-            onOpenTeams={openTeamsFromSettings}
-            onLogout={handleLogout}
-          />
-        </>
-      ) : null}
     </div>
   );
 }

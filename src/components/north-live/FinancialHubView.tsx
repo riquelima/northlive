@@ -4,8 +4,9 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
-  DollarSign,
   ExternalLink,
   MessageCircle,
   Users,
@@ -15,7 +16,9 @@ import {
   computeCleanerPayroll,
   computeMoneyOnTable,
   getWeekDayKeys,
+  parseUsdAmount,
 } from "@/lib/north-live/insights-engine";
+import { isBookingVisible, matchPayment } from "@/lib/north-live/schedule-engine";
 import { addDays, etParts, formatTime, shortDate } from "@/lib/north-live/time";
 import type {
   AlertItem,
@@ -23,7 +26,13 @@ import type {
   ScheduledBooking,
   StatusEvent,
 } from "@/lib/north-live/types";
-import { AlertsAndPaymentsView } from "./AlertsAndPaymentsView";
+import {
+  EmptyCard,
+  GlassHero,
+  HeroStat,
+  ScreenTitle,
+  Segmented,
+} from "./MobileUI";
 
 interface FinancialHubViewProps {
   alerts: AlertItem[];
@@ -40,7 +49,8 @@ interface FinancialHubViewProps {
   onUpdateCommission: (pct: number) => Promise<void>;
 }
 
-type FinSubTab = "recebimentos" | "radar" | "folha";
+type FinView = "caixa" | "radar" | "folha";
+type PayFilter = "all" | "due" | "paid";
 
 const formatUsd = (val: number) =>
   "$" +
@@ -69,15 +79,14 @@ export function FinancialHubView({
   events,
   teams,
   hiddenBookings,
-  dismissedAlerts,
-  onDismissAlert,
   paidManual,
   commissionPct,
   nowMs,
   onSaveManualPay,
   onUpdateCommission,
 }: FinancialHubViewProps) {
-  const [subTab, setSubTab] = useState<FinSubTab>("recebimentos");
+  const [view, setView] = useState<FinView>("caixa");
+  const [payFilter, setPayFilter] = useState<PayFilter>("all");
   const [weekMode, setWeekMode] = useState<"calendar" | "rolling">("calendar");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const today = etParts(nowMs);
@@ -125,6 +134,34 @@ export function FinancialHubView({
     ],
   );
 
+  const paymentRows = useMemo(() => {
+    return Object.values(bookingsByKey)
+      .filter(
+        (b) => b.day === today.key && isBookingVisible(b, hiddenBookings, nowMs),
+      )
+      .sort(
+        (a, b) =>
+          (a.st ?? 9999) - (b.st ?? 9999) ||
+          String(a.cu).localeCompare(String(b.cu)),
+      )
+      .map((b) => ({
+        booking: b,
+        pay: matchPayment(b, alerts, paidManual),
+        amount: parseUsdAmount(b.to),
+      }));
+  }, [alerts, bookingsByKey, hiddenBookings, nowMs, paidManual, today.key]);
+
+  const filteredPayments = useMemo(
+    () =>
+      paymentRows.filter(({ pay }) =>
+        payFilter === "all" ? true : payFilter === "paid" ? Boolean(pay) : !pay,
+      ),
+    [paymentRows, payFilter],
+  );
+
+  const dueCount = paymentRows.filter(({ pay }) => !pay).length;
+  const paidCount = paymentRows.length - dueCount;
+
   async function quickMarkPaid(booking: ScheduledBooking, amount: number) {
     setBusyKey(booking.k);
     try {
@@ -142,349 +179,393 @@ export function FinancialHubView({
     }
   }
 
-  return (
-    <div className="space-y-3.5">
-      {/* Sub-navigation Pills */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--nl-surface)] border border-[var(--nl-border)]">
-        <button
-          type="button"
-          onClick={() => setSubTab("recebimentos")}
-          className={`min-h-[44px] px-1 min-[400px]:px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 nl-tap ${
-            subTab === "recebimentos"
-              ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
-              : "text-[var(--nl-muted)]"
-          }`}
-        >
-          <DollarSign className="hidden min-[400px]:block w-3.5 h-3.5" aria-hidden="true" />
-          <span className="whitespace-nowrap">Caixa</span>
-        </button>
+  const backToCaixa = (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => setView("caixa")}
+        className="nl-back-pill nl-press"
+        aria-label="Voltar para Pagamentos"
+      >
+        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+        Caixa
+      </button>
+    </div>
+  );
 
-        <button
-          type="button"
-          onClick={() => setSubTab("radar")}
-          className={`min-h-[44px] px-1 min-[400px]:px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 nl-tap ${
-            subTab === "radar"
-              ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
-              : "text-[var(--nl-muted)]"
-          }`}
-        >
-          <AlertTriangle className="hidden min-[400px]:block w-3.5 h-3.5" aria-hidden="true" />
-          <span className="whitespace-nowrap">Na Mesa</span>
-          {moneyRadar.items.length > 0 ? (
-            <span className="px-1.5 py-0.2 rounded-full bg-[#D93636] text-white text-[10px] font-extrabold tabular-nums">
-              {moneyRadar.items.length}
+  if (view === "radar") {
+    return (
+      <div className="flex flex-col gap-4 nl-screen-enter-back">
+        {backToCaixa}
+        <ScreenTitle title="Na Mesa" meta="Últimos 7 dias" />
+
+        <GlassHero>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="nl-label uppercase tracking-wider text-[#8dddf0]">
+              Total em risco / a receber
             </span>
-          ) : null}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab("folha")}
-          className={`min-h-[44px] px-1 min-[400px]:px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 nl-tap ${
-            subTab === "folha"
-              ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
-              : "text-[var(--nl-muted)]"
-          }`}
-        >
-          <Wallet className="hidden min-[400px]:block w-3.5 h-3.5" aria-hidden="true" />
-          <span className="whitespace-nowrap">Folha</span>
-        </button>
-      </div>
-
-      {subTab === "recebimentos" ? (
-        <div className="space-y-3">
-          <div className="rounded-2xl border border-[#0EC0E0]/35 bg-[#0EC0E0]/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <b className="block text-xs font-bold text-[#086A80] dark:text-[#46D3EC]">
-                Zelle Automático + Square + Venmo + BILL.com
-              </b>
-              <p className="text-[11px] text-[var(--nl-muted)] leading-snug">
-                Webhook n8n (`zellenorth`) + recibos do Gmail. Push para todos os aparelhos inscritos.
-              </p>
-            </div>
+            <span className="nl-display text-[#f3c35b] tabular-nums">
+              {formatUsd(moneyRadar.totalAtRisk)}
+            </span>
           </div>
-          <AlertsAndPaymentsView
-            mode="pag"
-            alerts={alerts}
-            bookingsByKey={bookingsByKey}
-            hiddenBookings={hiddenBookings}
-            dismissedAlerts={dismissedAlerts}
-            onDismissAlert={onDismissAlert}
-            paidManual={paidManual}
-            nowMs={nowMs}
-          />
-        </div>
-      ) : null}
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#12495e]/60">
+            <HeroStat label="Em aberto" value={formatUsd(moneyRadar.unpaidAmount)} />
+            <HeroStat
+              label="Cartão recusado"
+              value={formatUsd(moneyRadar.declinedAmount)}
+              tone="primary"
+            />
+            <HeroStat
+              label="Sem cleaner"
+              value={formatUsd(moneyRadar.unassignedAmount)}
+            />
+          </div>
+        </GlassHero>
 
-      {subTab === "radar" ? (
-        <div className="space-y-3.5">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">
-              Radar · Dinheiro na Mesa
-            </h2>
-            <p className="text-xs text-[var(--nl-muted)] mt-0.5">
-              Limpezas concluídas sem pagamento confirmado, cartões recusados e vagas sem cleaner atribuída.
+        {!moneyRadar.items.length ? (
+          <div className="nl-card p-8 text-center">
+            <CheckCircle2 className="w-7 h-7 text-[#1f9d5a] mx-auto mb-2" />
+            <p className="nl-title">Tudo conciliado!</p>
+            <p className="nl-body-sm text-[var(--nl-muted)] mt-1">
+              Nenhuma pendência financeira nos últimos 7 dias.
             </p>
           </div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {moneyRadar.items.map(({ booking: b, expectedAmount, reason, reasonLabel }) => {
+              const badgeHex =
+                reason === "card_declined"
+                  ? "#d93636"
+                  : reason === "unassigned"
+                    ? "#e2701a"
+                    : "#c99700";
+              const waPhone = cleanPhoneForWhatsApp(b.ph);
+              const firstName = (b.cu || "").split(" ")[0] || "there";
+              const waText = encodeURIComponent(
+                `Hi ${firstName}! Here is your North Cleaning ATL balance of $${expectedAmount.toFixed(2)} for your cleaning on ${shortDate(b.day)}. You can pay via Zelle or Venmo anytime — thank you!`,
+              );
 
-          <div className="rounded-2xl bg-[#0A2E3C] text-white p-4 shadow-md border border-[#1D6480]/50">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#B3C8D1]">
-                Total em risco / a receber
-              </span>
-              <span className="text-2xl font-extrabold tabular-nums text-[#F3C35B]">
-                {formatUsd(moneyRadar.totalAtRisk)}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10 text-center">
-              <div className="rounded-xl bg-white/5 px-2 py-2">
-                <span className="block text-[10.5px] text-[#B3C8D1]">
-                  Em aberto
-                </span>
-                <b className="block text-xs font-bold tabular-nums mt-0.5">
-                  {formatUsd(moneyRadar.unpaidAmount)}
-                </b>
-              </div>
-              <div className="rounded-xl bg-white/5 px-2 py-2">
-                <span className="block text-[10.5px] text-[#B3C8D1]">
-                  Cartão recusado
-                </span>
-                <b className="block text-xs font-bold tabular-nums mt-0.5 text-[#FF8B8B]">
-                  {formatUsd(moneyRadar.declinedAmount)}
-                </b>
-              </div>
-              <div className="rounded-xl bg-white/5 px-2 py-2 col-span-2 min-[400px]:col-span-1">
-                <span className="block text-[10.5px] text-[#B3C8D1]">
-                  Sem cleaner
-                </span>
-                <b className="block text-xs font-bold tabular-nums mt-0.5 text-[#F3C35B]">
-                  {formatUsd(moneyRadar.unassignedAmount)}
-                </b>
-              </div>
-            </div>
-          </div>
-
-          {!moneyRadar.items.length ? (
-            <div className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface)] p-8 text-center">
-              <CheckCircle2 className="w-7 h-7 text-[#1F9D5A] mx-auto mb-2" />
-              <p className="text-sm font-semibold">Tudo conciliado!</p>
-              <p className="text-xs text-[var(--nl-muted)] mt-1">
-                Nenhuma pendência financeira nos últimos 7 dias.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {moneyRadar.items.map(({ booking: b, expectedAmount, reason, reasonLabel }) => {
-                const badgeHex =
-                  reason === "card_declined"
-                    ? "#D93636"
-                    : reason === "unassigned"
-                      ? "#E2701A"
-                      : "#C99700";
-                const waPhone = cleanPhoneForWhatsApp(b.ph);
-                const firstName = (b.cu || "").split(" ")[0] || "there";
-                const waText = encodeURIComponent(
-                  `Hi ${firstName}! Here is your North Cleaning ATL balance of $${expectedAmount.toFixed(2)} for your cleaning on ${shortDate(b.day)}. You can pay via Zelle or Venmo anytime — thank you!`,
-                );
-
-                return (
-                  <div
-                    key={b.k}
-                    style={{ borderLeftColor: badgeHex }}
-                    className="rounded-2xl border border-[var(--nl-border)] border-l-[5px] bg-[var(--nl-surface)] p-3.5 space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span
-                          style={{ color: badgeHex }}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide"
-                        >
-                          {reason === "card_declined" ? (
-                            <CreditCard className="w-3.5 h-3.5" />
-                          ) : null}
-                          {reasonLabel}
-                        </span>
-                        <h4 className="text-[15.5px] font-bold leading-snug break-words">
-                          {b.cu || `Booking #${b.id}`}
-                        </h4>
-                        <p className="text-xs text-[var(--nl-muted)]">
-                          {shortDate(b.day)} · {formatTime(b.st)}
-                          {b.pr?.length ? ` · ${b.pr.join(", ")}` : ""}
-                        </p>
-                      </div>
-                      <b className="text-base font-extrabold tabular-nums flex-none">
-                        {formatUsd(expectedAmount)}
-                      </b>
+              return (
+                <article
+                  key={b.k}
+                  className="nl-card p-4 flex flex-col gap-2"
+                  style={{ borderLeftColor: badgeHex, borderLeftWidth: 5 }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span
+                        style={{ color: badgeHex }}
+                        className="inline-flex items-center gap-1 nl-label uppercase tracking-wide"
+                      >
+                        {reason === "card_declined" ? (
+                          <CreditCard className="w-3.5 h-3.5" />
+                        ) : null}
+                        {reasonLabel}
+                      </span>
+                      <h2 className="nl-title text-[var(--nl-ink)] break-words">
+                        {b.cu || `Booking #${b.id}`}
+                      </h2>
+                      <p className="nl-body-sm text-[var(--nl-muted)]">
+                        {shortDate(b.day)} · {formatTime(b.st)}
+                        {b.pr?.length ? ` · ${b.pr.join(", ")}` : ""}
+                      </p>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      {reason !== "unassigned" ? (
-                        <button
-                          type="button"
-                          disabled={busyKey === b.k}
-                          onClick={() => void quickMarkPaid(b, expectedAmount)}
-                          className="min-h-[44px] px-3 rounded-xl bg-[#1F9D5A] text-white text-xs font-bold inline-flex items-center gap-1.5 nl-tap disabled:opacity-60"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          {busyKey === b.k ? "Salvando..." : "Marcar Pago"}
-                        </button>
-                      ) : null}
-                      {waPhone && reason !== "unassigned" ? (
-                        <a
-                          href={`https://wa.me/${waPhone}?text=${waText}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[44px] px-3 rounded-xl bg-[#0A7A92]/15 text-[#086A80] dark:text-[#46D3EC] text-xs font-bold inline-flex items-center gap-1.5"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          Cobrar
-                        </a>
-                      ) : null}
-                      {b.id ? (
-                        <a
-                          href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(b.id)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[44px] px-2.5 rounded-xl border border-[var(--nl-border)] text-xs font-semibold inline-flex items-center gap-1"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          #{b.id}
-                        </a>
-                      ) : null}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ) : null}
-
-      {subTab === "folha" ? (
-        <div className="space-y-3.5">
-          <div className="flex items-start justify-between gap-2 max-[399px]:flex-col">
-            <div className="min-w-0">
-              <h2 className="text-xl font-bold tracking-tight max-[399px]:text-lg max-[399px]:whitespace-nowrap">
-                Fechamento & Folha
-              </h2>
-              <p className="text-xs text-[var(--nl-muted)] mt-0.5">
-                Produção semanal por cleaner, horas reais registradas e cálculo de repasse.
-              </p>
-            </div>
-            <div className="inline-flex rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] p-0.5 flex-none">
-              <button
-                type="button"
-                onClick={() => setWeekMode("calendar")}
-                className={`min-h-[44px] px-3 rounded-lg text-[11px] font-bold nl-tap ${
-                  weekMode === "calendar"
-                    ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
-                    : "text-[var(--nl-muted)]"
-                }`}
-              >
-                Seg–Dom
-              </button>
-              <button
-                type="button"
-                onClick={() => setWeekMode("rolling")}
-                className={`min-h-[44px] px-3 rounded-lg text-[11px] font-bold nl-tap ${
-                  weekMode === "rolling"
-                    ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
-                    : "text-[var(--nl-muted)]"
-                }`}
-              >
-                Próx. 7d
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-[#0A2E3C] text-white p-4 shadow-md border border-[#1D6480]/50 space-y-3">
-            <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-white/5 px-2 py-2">
-                <span className="block text-[10.5px] text-[#B3C8D1]">
-                  Bruto semana
-                </span>
-                <b className="block text-sm font-extrabold tabular-nums mt-0.5">
-                  {formatUsd(payroll.totalGross)}
-                </b>
-              </div>
-              <div className="rounded-xl bg-white/5 px-2 py-2">
-                <span className="block text-[10.5px] text-[#B3C8D1]">
-                  Folha ({commissionPct}%)
-                </span>
-                <b className="block text-sm font-extrabold tabular-nums mt-0.5 text-[#0EC0E0]">
-                  {formatUsd(payroll.totalPayout)}
-                </b>
-              </div>
-              <div className="rounded-xl bg-white/5 px-2 py-2 col-span-2 min-[400px]:col-span-1">
-                <span className="block text-[10.5px] text-[#B3C8D1]">
-                  Saldo North
-                </span>
-                <b className="block text-sm font-extrabold tabular-nums mt-0.5 text-[#5EE89D]">
-                  {formatUsd(payroll.totalGross - payroll.totalPayout)}
-                </b>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2 pt-2 border-t border-white/10">
-              <span className="text-xs text-[#D7E5EA] font-medium">
-                Percentual de repasse às cleaners:
-              </span>
-              <div className="grid grid-cols-5 gap-1">
-                {[40, 45, 50, 55, 60].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => void onUpdateCommission(pct)}
-                    className={`min-h-[44px] min-w-0 px-1 rounded-lg text-[11px] font-bold nl-tap ${
-                      commissionPct === pct
-                        ? "bg-[#0EC0E0] text-[#06212C]"
-                        : "bg-white/10 text-white"
-                    }`}
-                  >
-                    {pct}%
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {payroll.rows.map((row) => (
-              <div
-                key={row.cleaner}
-                className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface)] p-3.5 space-y-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-[#0A7A92] dark:text-[#46D3EC]" />
-                      <h4 className="text-[15px] font-bold leading-snug break-words">
-                        {row.teamLabel !== row.cleaner
-                          ? `${row.teamLabel} (${row.cleaner})`
-                          : row.cleaner}
-                      </h4>
-                    </div>
-                    <p className="text-xs text-[var(--nl-muted)] mt-0.5 tabular-nums">
-                      {row.totalJobs} agendadas · {row.doneJobs} feitas
-                      {row.workedMinutes > 0
-                        ? ` · ${formatHours(row.workedMinutes)} em campo`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="text-right flex-none">
-                    <b className="block text-base font-extrabold tabular-nums text-[#0A7A92] dark:text-[#46D3EC]">
-                      {formatUsd(row.payoutAmount)}
+                    <b className="nl-title tabular-nums flex-none text-[#46d3ec]">
+                      {formatUsd(expectedAmount)}
                     </b>
-                    <span className="block text-[10.5px] text-[var(--nl-muted)] tabular-nums">
-                      de {formatUsd(row.grossRevenue)}
-                    </span>
                   </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {reason !== "unassigned" ? (
+                      <button
+                        type="button"
+                        disabled={busyKey === b.k}
+                        onClick={() => void quickMarkPaid(b, expectedAmount)}
+                        className="min-h-[40px] px-3 rounded-full bg-[#1f9d5a] text-white nl-label inline-flex items-center gap-1.5 nl-press disabled:opacity-60"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {busyKey === b.k ? "Salvando..." : "Marcar Pago"}
+                      </button>
+                    ) : null}
+                    {waPhone && reason !== "unassigned" ? (
+                      <a
+                        href={`https://wa.me/${waPhone}?text=${waText}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[40px] px-3 rounded-full bg-[#0ec0e0]/15 text-[#46d3ec] nl-label inline-flex items-center gap-1.5"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        Cobrar
+                      </a>
+                    ) : null}
+                    {b.id ? (
+                      <a
+                        href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(b.id)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[40px] px-2.5 rounded-full border border-[var(--nl-border)] nl-label inline-flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        #{b.id}
+                      </a>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === "folha") {
+    return (
+      <div className="flex flex-col gap-4 nl-screen-enter-back">
+        {backToCaixa}
+        <ScreenTitle title="Folha" meta="Fechamento da semana" />
+
+        <Segmented
+          options={[
+            { id: "calendar" as const, label: "Seg–Dom" },
+            { id: "rolling" as const, label: "Próx. 7 dias" },
+          ]}
+          value={weekMode}
+          onChange={setWeekMode}
+          ariaLabel="Período da folha"
+          className="grid-cols-2"
+        />
+
+        <GlassHero>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">Bruto semana</span>
+              <b className="block nl-title tabular-nums mt-0.5">
+                {formatUsd(payroll.totalGross)}
+              </b>
+            </div>
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">
+                Folha ({commissionPct}%)
+              </span>
+              <b className="block nl-title tabular-nums mt-0.5 text-[#46d3ec]">
+                {formatUsd(payroll.totalPayout)}
+              </b>
+            </div>
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">Saldo North</span>
+              <b className="block nl-title tabular-nums mt-0.5 text-[#5be397]">
+                {formatUsd(payroll.totalGross - payroll.totalPayout)}
+              </b>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 pt-2 border-t border-[#12495e]/60">
+            <span className="nl-body-sm text-[var(--nl-muted)] font-medium">
+              Percentual de repasse às cleaners:
+            </span>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[40, 45, 50, 55, 60].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => void onUpdateCommission(pct)}
+                  className={`min-h-[40px] min-w-0 px-1 rounded-full nl-label nl-press ${
+                    commissionPct === pct
+                      ? "bg-[#0ec0e0] text-[#031e29]"
+                      : "bg-white/10 text-white"
+                  }`}
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
+          </div>
+        </GlassHero>
+
+        <div className="flex flex-col gap-2.5">
+          {payroll.rows.map((row) => (
+            <article
+              key={row.cleaner}
+              className="nl-card p-4 flex flex-col gap-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-[#46d3ec]" aria-hidden="true" />
+                    <h2 className="nl-title break-words">
+                      {row.teamLabel !== row.cleaner
+                        ? `${row.teamLabel} (${row.cleaner})`
+                        : row.cleaner}
+                    </h2>
+                  </div>
+                  <p className="nl-body-sm text-[var(--nl-muted)] mt-0.5 tabular-nums">
+                    {row.totalJobs} agendadas · {row.doneJobs} feitas
+                    {row.workedMinutes > 0
+                      ? ` · ${formatHours(row.workedMinutes)} em campo`
+                      : ""}
+                  </p>
+                </div>
+                <div className="text-right flex-none">
+                  <b className="block nl-title tabular-nums text-[#46d3ec]">
+                    {formatUsd(row.payoutAmount)}
+                  </b>
+                  <span className="block nl-label text-[var(--nl-muted)] tabular-nums">
+                    de {formatUsd(row.grossRevenue)}
+                  </span>
                 </div>
               </div>
-            ))}
-          </div>
+            </article>
+          ))}
         </div>
-      ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ScreenTitle
+        title="Pagamentos"
+        meta={`Hoje · ${String(today.d).padStart(2, "0")} ${["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][today.m - 1]}`}
+      />
+
+      <GlassHero>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="nl-label uppercase tracking-wider text-[#8dddf0]">
+              Total faturado
+            </p>
+            <p className="nl-display tabular-nums mt-1 text-[var(--nl-ink)]">
+              {formatUsd(payroll.totalGross)}
+            </p>
+          </div>
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec] nl-label whitespace-nowrap">
+            Zelle / Venmo / CC
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#12495e]/60">
+          <HeroStat
+            label="A confirmar"
+            value={formatUsd(moneyRadar.unpaidAmount)}
+            tone="primary"
+          />
+          <HeroStat
+            label="Repasse cleaners"
+            value={formatUsd(payroll.totalPayout)}
+          />
+        </div>
+      </GlassHero>
+
+      <Segmented
+        options={[
+          { id: "all" as const, label: "Todos" },
+          { id: "due" as const, label: `A receber${dueCount ? ` (${dueCount})` : ""}` },
+          { id: "paid" as const, label: `Pagos${paidCount ? ` (${paidCount})` : ""}` },
+        ]}
+        value={payFilter}
+        onChange={setPayFilter}
+        ariaLabel="Filtrar pagamentos"
+      />
+
+      <section className="flex flex-col gap-2.5" aria-label="Pagamentos do dia">
+        {!filteredPayments.length ? (
+          <EmptyCard>
+            {paymentRows.length
+              ? "Nenhum pagamento neste filtro."
+              : "Sem limpezas para hoje."}
+          </EmptyCard>
+        ) : (
+          filteredPayments.map(({ booking: b, pay, amount }) => {
+            const cleaners =
+              b.pr && b.pr.length
+                ? b.pr.map((n) => teams[n] || n).join(", ")
+                : "Sem cleaner";
+            return (
+              <article
+                key={b.k}
+                className="nl-card p-4 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 flex flex-col gap-0.5">
+                  <h2 className="nl-title text-[var(--nl-ink)] break-words">
+                    {b.cu || `Booking #${b.id}`}
+                  </h2>
+                  <p className="nl-body-sm text-[var(--nl-muted)] break-words">
+                    {cleaners} · {b.pm || "Zelle or Venmo"}
+                  </p>
+                  <p className="nl-mono text-[var(--nl-muted)] tabular-nums">
+                    {formatTime(b.st)}
+                    {b.id ? ` · #${b.id}` : ""}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-1 flex-none">
+                  <span className="nl-headline text-[#46d3ec] tabular-nums">
+                    {b.to || formatUsd(amount)}
+                  </span>
+                  {pay ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#1f9d5a] text-[#232323] nl-label">
+                      Pago
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busyKey === b.k}
+                      onClick={() => void quickMarkPaid(b, amount)}
+                      className="px-3 py-1 rounded-full bg-[#0ec0e0]/20 text-[#8dddf0] border border-[#0ec0e0]/40 nl-label nl-press disabled:opacity-60"
+                    >
+                      {busyKey === b.k ? "Salvando…" : "Confirmar"}
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })
+        )}
+      </section>
+
+      <div className="nl-card nl-divide overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setView("radar")}
+          className="w-full nl-row min-h-[56px] flex items-center justify-between gap-3 text-left nl-press"
+        >
+          <span className="min-w-0 flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-[#f3c35b] flex-none" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="nl-title block">Na mesa</span>
+              <span className="nl-body-sm text-[var(--nl-muted)]">
+                Pendências financeiras dos últimos 7 dias
+              </span>
+            </span>
+          </span>
+          <span className="flex items-center gap-1.5 flex-none">
+            <b className="nl-label text-[#f3c35b] tabular-nums">
+              {formatUsd(moneyRadar.totalAtRisk)}
+            </b>
+            <ChevronRight className="w-4 h-4 text-[#8dddf0]" aria-hidden="true" />
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setView("folha")}
+          className="w-full nl-row min-h-[56px] flex items-center justify-between gap-3 text-left nl-press"
+        >
+          <span className="min-w-0 flex items-center gap-2.5">
+            <Wallet className="w-4 h-4 text-[#46d3ec] flex-none" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="nl-title block">Folha da semana</span>
+              <span className="nl-body-sm text-[var(--nl-muted)]">
+                Horas, produção e repasse por cleaner
+              </span>
+            </span>
+          </span>
+          <span className="flex items-center gap-1.5 flex-none">
+            <b className="nl-label text-[#46d3ec] tabular-nums">
+              {formatUsd(payroll.totalPayout)}
+            </b>
+            <ChevronRight className="w-4 h-4 text-[#8dddf0]" aria-hidden="true" />
+          </span>
+        </button>
+      </div>
     </div>
   );
 }

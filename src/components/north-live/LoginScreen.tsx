@@ -47,61 +47,73 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
   }
 
   return (
-    <div className="h-[100dvh] w-full overflow-y-auto overscroll-y-contain nl-scroll-region flex flex-col justify-between bg-gradient-to-b from-[#031E29] via-[#06212C] to-[#0A2E3C] text-white px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
-      <div className="w-full max-w-[430px] mx-auto flex-1 flex flex-col justify-center py-6 nl-screen-enter">
-        {/* Top brand card */}
-        <div className="flex flex-col items-center text-center mb-7">
-          <div className="mb-4 rounded-[22px] p-1.5 bg-[#0EC0E0]/15 border border-[#0EC0E0]/30 shadow-[0_12px_36px_rgba(14,192,224,0.2)]">
+    <div className="h-[100dvh] w-full overflow-y-auto overscroll-y-contain nl-scroll-region relative overflow-x-hidden bg-gradient-to-b from-[#031e29] via-[#06212c] to-[#0a2e3c] text-[var(--nl-ink)] px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col justify-between">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-gradient-to-b from-[#0ec0e0]/25 via-[#004e5c]/20 to-transparent blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-12 -right-20 w-64 h-64 rounded-full bg-gradient-to-tr from-[#004e5c]/30 to-transparent blur-3xl"
+      />
+
+      <div className="h-4" />
+
+      <main className="relative z-10 w-full max-w-[390px] mx-auto flex flex-col items-center gap-6 my-auto py-6 nl-screen-enter">
+        <div className="flex flex-col items-center text-center gap-3">
+          <div className="rounded-[22px] p-1.5 bg-gradient-to-b from-[#0ec0e0]/25 to-[#113f52]/60 backdrop-blur-2xl border border-[#0ec0e0]/35 shadow-[0_14px_36px_rgba(14,192,224,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]">
             <BrandSparkleIcon className="w-16 h-16 rounded-[18px]" />
           </div>
           <img
             src="/brand/north-cleaning-atl-logo.webp"
             alt="North Cleaning ATL"
-            className="h-12 w-auto object-contain brightness-110"
+            className="h-12 w-auto object-contain"
           />
-          <p className="text-[13px] text-[#9BB8C4] mt-2.5">
-            Central ao vivo de agenda, cleaners e pagamentos
-          </p>
         </div>
 
-        {/* Login card */}
-        <div className="rounded-[28px] bg-[#06212C]/80 backdrop-blur-2xl border border-[#1D6480]/45 p-5 shadow-2xl">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="login-email"
-                className="block text-xs font-semibold text-[#B3C8D1] mb-1.5"
-              >
-                E-mail
-              </label>
-              <div className="relative">
+        <section className="w-full nl-glass-card p-6 flex flex-col gap-4">
+          <header className="text-center">
+            <h1 className="nl-headline text-[22px] leading-7 text-[var(--nl-ink)]">
+              North Live
+            </h1>
+            <p className="nl-body-sm text-[var(--nl-muted)] mt-1">
+              Central ao vivo de agenda, cleaners e pagamentos
+            </p>
+          </header>
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <label
+              htmlFor="login-email"
+              className="w-full flex flex-col gap-1"
+            >
+              <span className="nl-label-lg text-[var(--nl-muted)]">E-mail</span>
+              <div className="relative flex items-center">
                 <Mail
-                  className="w-4 h-4 text-[#46D3EC] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-[18px] h-[18px] text-[#46d3ec] absolute left-3.5 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
                   id="login-email"
                   type="email"
                   autoComplete="email"
+                  inputMode="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="seu@email.com"
-                  className="w-full min-h-[48px] pl-10 pr-3.5 rounded-xl bg-[#06212C] border border-[#1D6480]/60 text-white text-base placeholder:text-[#6B8A97] focus:outline-none focus:border-[#0EC0E0]"
+                  className="nl-input pl-10"
                 />
               </div>
-            </div>
+            </label>
 
-            <div>
-              <label
-                htmlFor="login-pass"
-                className="block text-xs font-semibold text-[#B3C8D1] mb-1.5"
-              >
-                Senha
-              </label>
-              <div className="relative">
+            <label
+              htmlFor="login-pass"
+              className="w-full flex flex-col gap-1"
+            >
+              <span className="nl-label-lg text-[var(--nl-muted)]">Senha</span>
+              <div className="relative flex items-center">
                 <Lock
-                  className="w-4 h-4 text-[#46D3EC] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-[18px] h-[18px] text-[#46d3ec] absolute left-3.5 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -112,28 +124,28 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Digite sua senha"
-                  className="w-full min-h-[48px] pl-10 pr-12 rounded-xl bg-[#06212C] border border-[#1D6480]/60 text-white text-base placeholder:text-[#6B8A97] focus:outline-none focus:border-[#0EC0E0]"
+                  className="nl-input pl-10 pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   aria-pressed={showPassword}
-                  className="w-10 h-10 rounded-lg flex items-center justify-center text-[#9BB8C4] hover:text-white hover:bg-white/10 absolute right-1.5 top-1/2 -translate-y-1/2 nl-tap-sm"
+                  className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--nl-muted)] hover:text-[var(--nl-ink)] absolute right-1 nl-press"
                 >
                   {showPassword ? (
-                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                    <EyeOff className="w-[18px] h-[18px]" aria-hidden="true" />
                   ) : (
-                    <Eye className="w-4 h-4" aria-hidden="true" />
+                    <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
                   )}
                 </button>
               </div>
-            </div>
+            </label>
 
             {error ? (
               <p
                 role="alert"
-                className="text-sm text-[#FFB4AB] bg-[#93000A]/30 border border-[#FFB4AB]/30 rounded-xl px-3.5 py-2.5"
+                className="text-sm text-[#ffb4ab] bg-[#93000a]/30 border border-[#ffb4ab]/30 rounded-2xl px-3.5 py-2.5"
               >
                 {error}
               </p>
@@ -142,21 +154,23 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[50px] rounded-xl bg-gradient-to-r from-[#8DDDF0] to-[#0EC0E0] hover:from-[#A6E8F7] hover:to-[#46D3EC] text-[#031E29] font-bold text-base shadow-lg shadow-[#0EC0E0]/25 nl-tap disabled:opacity-60"
+              className="nl-btn-primary w-full min-h-12 text-[14px] disabled:opacity-60"
             >
               {loading ? "Entrando…" : "Entrar"}
             </button>
           </form>
 
-          <p className="text-[12px] text-[#B3C8D1]/80 text-center mt-4 leading-relaxed">
+          <p className="nl-body-sm text-[var(--nl-muted)] text-center text-pretty">
             Entre com o e-mail e a senha cadastrados pelo administrador.
           </p>
-        </div>
-      </div>
+        </section>
+      </main>
 
-      <p className="text-center text-[11px] text-[#7DA0AF]">
-        North Cleaning Services LLC · Atlanta, GA
-      </p>
+      <footer className="relative z-10 text-center pt-4">
+        <p className="nl-label text-[var(--nl-muted)]">
+          North Cleaning Services LLC · Atlanta, GA
+        </p>
+      </footer>
     </div>
   );
 }

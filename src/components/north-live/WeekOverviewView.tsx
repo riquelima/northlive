@@ -1,24 +1,18 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { AlertCircle, CalendarRange, Sparkles, UserCheck } from "lucide-react";
+import React, { useMemo } from "react";
+import { Sparkles } from "lucide-react";
 import { getWeekDayKeys, parseUsdAmount } from "@/lib/north-live/insights-engine";
+import { computeCleaningStatus, isBookingVisible } from "@/lib/north-live/schedule-engine";
 import {
-  computeCleaningStatus,
-  isBookingVisible,
-} from "@/lib/north-live/schedule-engine";
-import {
-  addDays,
   etParts,
   formatTime,
   parseDayKey,
   shortDate,
   weekdayShort,
 } from "@/lib/north-live/time";
-import type {
-  ScheduledBooking,
-  StatusEvent,
-} from "@/lib/north-live/types";
+import type { ScheduledBooking, StatusEvent } from "@/lib/north-live/types";
+import { GlassHero, ScreenTitle } from "./MobileUI";
 
 interface WeekOverviewViewProps {
   role: "admin" | "team";
@@ -30,12 +24,37 @@ interface WeekOverviewViewProps {
   onSelectDay: (dayKey: string) => void;
 }
 
+const MONTHS_PT = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+];
+
 const formatUsd = (val: number) =>
   "$" +
   val.toLocaleString("en-US", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
+
+function rangeLabel(dayKeys: string[]): string {
+  if (!dayKeys.length) return "";
+  const first = parseDayKey(dayKeys[0]);
+  const last = parseDayKey(dayKeys[dayKeys.length - 1]);
+  if (first.m === last.m) {
+    return `${String(first.d).padStart(2, "0")} – ${String(last.d).padStart(2, "0")} ${MONTHS_PT[last.m - 1]}`;
+  }
+  return `${String(first.d).padStart(2, "0")} ${MONTHS_PT[first.m - 1]} – ${String(last.d).padStart(2, "0")} ${MONTHS_PT[last.m - 1]}`;
+}
 
 export function WeekOverviewView({
   role,
@@ -47,15 +66,9 @@ export function WeekOverviewView({
   onSelectDay,
 }: WeekOverviewViewProps) {
   const isAdmin = role === "admin";
-  const [rangeMode, setRangeMode] = useState<"calendar" | "rolling">("calendar");
   const today = etParts(nowMs);
 
-  const dayKeys = useMemo(() => {
-    if (rangeMode === "rolling") {
-      return Array.from({ length: 7 }, (_, i) => addDays(today, i).key);
-    }
-    return getWeekDayKeys(today.key);
-  }, [rangeMode, today]);
+  const dayKeys = useMemo(() => getWeekDayKeys(today.key), [today.key]);
 
   const { daySummaries, weekTotalJobs, weekTotalRevenue, weekUnassigned } =
     useMemo(() => {
@@ -102,137 +115,117 @@ export function WeekOverviewView({
       };
     }, [bookingsByKey, dayKeys, events, hiddenBookings, nowMs, today]);
 
+  const activeDays = daySummaries.filter((d) => d.rows.length > 0).length;
+
   return (
-    <div className="space-y-3.5">
-      <div className="flex items-start justify-between gap-2 max-[399px]:flex-col">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight max-[399px]:whitespace-nowrap">
-            Visão da Semana
-          </h2>
-          <p className="text-xs text-[var(--nl-muted)] mt-0.5">
-            Todos os agendamentos confirmados, recorrências e adiamentos da semana.
+    <div className="flex flex-col gap-4">
+      <ScreenTitle title="Semana" meta={rangeLabel(dayKeys)} />
+
+      {/* Weekly overview */}
+      <GlassHero className="flex-row items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="nl-label uppercase tracking-wider text-[#8dddf0]">
+            Volume da semana
+          </p>
+          <p className="nl-display tabular-nums mt-1 text-[var(--nl-ink)]">
+            {isAdmin ? formatUsd(weekTotalRevenue) : weekTotalJobs}
           </p>
         </div>
-
-        <div className="inline-flex rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] p-0.5 flex-none">
-          <button
-            type="button"
-            onClick={() => setRangeMode("calendar")}
-            className={`min-h-[44px] px-3 rounded-lg text-[11px] font-bold nl-tap ${
-              rangeMode === "calendar"
-                ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
-                : "text-[var(--nl-muted)]"
-            }`}
-          >
-            Seg–Dom
-          </button>
-          <button
-            type="button"
-            onClick={() => setRangeMode("rolling")}
-            className={`min-h-[44px] px-3 rounded-lg text-[11px] font-bold nl-tap ${
-              rangeMode === "rolling"
-                ? "bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C]"
-                : "text-[var(--nl-muted)]"
-            }`}
-          >
-            Próx. 7d
-          </button>
+        <div className="text-right flex-none">
+          <p className="nl-title text-[#46d3ec] tabular-nums">
+            {weekTotalJobs} serviços
+          </p>
+          <p className="nl-body-sm text-[var(--nl-muted)]">
+            {isAdmin ? `${weekUnassigned} sem cleaner` : `${activeDays} dias ativos`}
+          </p>
         </div>
-      </div>
+      </GlassHero>
 
-      {/* Week Hero KPI */}
-      <div className="rounded-2xl bg-[#0A2E3C] text-white p-4 shadow-md border border-[#1D6480]/50">
-        <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl bg-white/5 px-2 py-2.5">
-            <span className="block text-[11px] text-[#B3C8D1]">Limpezas</span>
-            <b className="block text-xl font-extrabold tabular-nums mt-0.5 text-[#0EC0E0]">
-              {weekTotalJobs}
-            </b>
-          </div>
-          {isAdmin ? (
-            <div className="rounded-xl bg-white/5 px-2 py-2.5">
-              <span className="block text-[11px] text-[#B3C8D1]">Previsão</span>
-              <b className="block text-xl font-extrabold tabular-nums mt-0.5">
-                {formatUsd(weekTotalRevenue)}
-              </b>
-            </div>
-          ) : (
-            <div className="rounded-xl bg-white/5 px-2 py-2.5">
-              <span className="block text-[11px] text-[#B3C8D1]">Dias ativos</span>
-              <b className="block text-xl font-extrabold tabular-nums mt-0.5">
-                {daySummaries.filter((d) => d.rows.length > 0).length}
-              </b>
-            </div>
-          )}
-          <div className="rounded-xl bg-white/5 px-2 py-2.5 col-span-2 min-[400px]:col-span-1">
-            <span className="block text-[11px] text-[#B3C8D1]">Sem cleaner</span>
-            <b
-              className={`block text-xl font-extrabold tabular-nums mt-0.5 ${
-                weekUnassigned > 0 ? "text-[#F3C35B]" : "text-[#46D3EC]"
+      {/* Swipeable 7-day strip */}
+      <div
+        className="nl-no-scrollbar flex gap-1.5 p-1.5 rounded-[22px] bg-[#0a2e3c]/70 border border-[#1d6480]/40 overflow-x-auto overscroll-x-contain"
+        role="group"
+        aria-label="Dias da semana"
+      >
+        {dayKeys.map((dayKey) => {
+          const parts = parseDayKey(dayKey);
+          const isToday = dayKey === today.key;
+          const summary = daySummaries.find((d) => d.dayKey === dayKey);
+          return (
+            <button
+              key={dayKey}
+              type="button"
+              aria-pressed={isToday}
+              aria-label={`Abrir ${shortDate(dayKey)}`}
+              onClick={() => onSelectDay(dayKey)}
+              className={`flex-1 min-w-[40px] min-h-[52px] flex flex-col items-center justify-center rounded-[14px] nl-press ${
+                isToday
+                  ? "bg-gradient-to-b from-[#8dddf0] to-[#0ec0e0] text-[#031e29] shadow-sm"
+                  : "text-[var(--nl-ink)]"
               }`}
             >
-              {weekUnassigned}
-            </b>
-          </div>
-        </div>
+              <span className="nl-label">
+                {weekdayShort(parts)[0].toUpperCase()}
+              </span>
+              <span className="nl-title tabular-nums">{parts.d}</span>
+              {summary && summary.rows.length > 0 ? (
+                <span
+                  className={`w-1 h-1 rounded-full ${
+                    isToday ? "bg-[#031e29]/70" : "bg-[#46d3ec]"
+                  }`}
+                />
+              ) : (
+                <span className="w-1 h-1" />
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Day by day board */}
-      <div className="space-y-2.5">
+      {/* Upcoming days */}
+      <section className="flex flex-col gap-3" aria-label="Próximos dias">
         {daySummaries.map(({ dayKey, rows, dayRev, dayUnas }) => {
           const isToday = dayKey === today.key;
           const parts = parseDayKey(dayKey);
-          const title = `${isToday ? "Hoje · " : ""}${weekdayShort(parts).replace(/^./, (c) => c.toUpperCase())} ${shortDate(dayKey)}`;
+          const title = `${isToday ? "Hoje · " : ""}${weekdayShort(parts).replace(
+            /^./,
+            (c) => c.toUpperCase(),
+          )} · ${String(parts.d).padStart(2, "0")} ${MONTHS_PT[parts.m - 1]}`;
 
           return (
-            <section
-              key={dayKey}
-              className={`rounded-2xl border bg-[var(--nl-surface)] overflow-hidden ${
-                isToday
-                  ? "border-[#0EC0E0]/60 shadow-sm"
-                  : "border-[var(--nl-border)]"
-              }`}
-            >
+            <article key={dayKey} className="nl-card p-4 flex flex-col gap-3">
               <button
                 type="button"
                 onClick={() => onSelectDay(dayKey)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 bg-[var(--nl-surface-muted)]/60 border-b border-[var(--nl-border)] flex items-center justify-between gap-2 text-left nl-tap"
+                className="flex items-center justify-between gap-3 text-left nl-press"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <CalendarRange
-                    className={`w-4 h-4 flex-none ${
-                      isToday ? "text-[#0A7A92] dark:text-[#0EC0E0]" : "text-[var(--nl-muted)]"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="text-sm font-bold truncate">{title}</span>
-                  {dayUnas > 0 ? (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#E2701A]/15 text-[#E2701A] text-[10.5px] font-bold">
-                      <AlertCircle className="w-3 h-3" />
-                      {dayUnas}
-                    </span>
-                  ) : null}
+                <div className="min-w-0">
+                  <h2 className="nl-headline text-[var(--nl-ink)] truncate">
+                    {title}
+                  </h2>
+                  <p className="nl-body-sm text-[var(--nl-muted)]">
+                    {rows.length} {rows.length === 1 ? "reserva" : "reservas"}
+                    {dayUnas > 0 ? ` · ${dayUnas} sem profissional` : " · todas atribuídas"}
+                  </p>
                 </div>
-
-                <div className="flex items-center gap-2 flex-none">
-                  {isAdmin && dayRev > 0 ? (
-                    <span className="text-xs font-bold text-[#1F9D5A] tabular-nums">
-                      {formatUsd(dayRev)}
-                    </span>
-                  ) : null}
-                  <span className="px-2 py-0.5 rounded-full bg-[#0A2E3C] text-white dark:bg-[#0EC0E0] dark:text-[#06212C] text-[11px] font-extrabold tabular-nums">
+                {isAdmin && dayRev > 0 ? (
+                  <span className="nl-title text-[#46d3ec] tabular-nums whitespace-nowrap">
+                    {formatUsd(dayRev)}
+                  </span>
+                ) : (
+                  <span className="nl-label px-2 py-0.5 rounded-full bg-[#0ec0e0]/15 text-[#46d3ec] tabular-nums">
                     {rows.length}
                   </span>
-                </div>
+                )}
               </button>
 
               {rows.length === 0 ? (
-                <p className="px-3.5 py-2.5 text-xs text-[var(--nl-muted)]">
+                <p className="nl-body-sm text-[var(--nl-muted)] pt-2 border-t border-[#12495e]/60">
                   Sem limpezas registradas para este dia.
                 </p>
               ) : (
-                <div className="divide-y divide-[var(--nl-border)]/70">
-                  {rows.map(({ o, s }) => {
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-[#12495e]/60">
+                  {rows.slice(0, 3).map(({ o, s }) => {
                     const cleaners =
                       s.ps.length > 0
                         ? s.ps.map((p) => teams[p.w] || p.w)
@@ -240,57 +233,52 @@ export function WeekOverviewView({
                           ? o.pr.map((n) => teams[n] || n)
                           : [];
                     const unassigned = Boolean(o.unas || cleaners.length === 0);
-
                     return (
                       <button
                         key={o.k}
                         type="button"
                         onClick={() => onSelectDay(dayKey)}
-                        className="w-full min-h-[44px] px-1.5 py-2.5 grid grid-cols-[51px_minmax(0,1fr)_51px] min-[360px]:grid-cols-[54px_minmax(0,1fr)_54px] items-center gap-x-1 text-left hover:bg-[var(--nl-surface-muted)]/50 nl-tap"
+                        className="flex items-center justify-between gap-2 min-h-[34px] text-left nl-press"
                       >
-                        <span className="text-[11.5px] min-[360px]:text-xs font-extrabold tabular-nums whitespace-nowrap">
-                          {formatTime(o.st)}
+                        <span className="nl-body-sm text-[var(--nl-ink)] min-w-0 truncate">
+                          <span className="tabular-nums text-[var(--nl-muted)]">
+                            {formatTime(o.st)} ·{" "}
+                          </span>
+                          {o.cu || `Booking #${o.id}`}
+                          {o.rec ? (
+                            <Sparkles
+                              className="inline w-3 h-3 ml-1 text-[#0ec0e0]"
+                              aria-label="Recorrente"
+                            />
+                          ) : null}
                         </span>
-                        <div className="min-w-0 text-center">
-                          <div className="text-[11.5px] min-[360px]:text-[13px] font-bold leading-snug flex items-center justify-center gap-1">
-                            <span className="min-w-0 break-words">
-                              {o.cu || `Booking #${o.id}`}
-                            </span>
-                            {o.rec ? (
-                              <Sparkles
-                                className="w-3 h-3 text-[#0EC0E0] flex-none"
-                                aria-label="Recorrente"
-                              />
-                            ) : null}
-                          </div>
-                          <div className="text-[11px] text-[var(--nl-muted)] leading-snug mt-0.5">
-                            {unassigned ? (
-                              <span className="text-[#E2701A] font-semibold break-words">
-                                Sem cleaner atribuída
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-start justify-center gap-1 min-w-0">
-                                <UserCheck className="w-3 h-3 flex-none mt-0.5" />
-                                <span className="min-w-0 break-words">
-                                  {cleaners.join(", ")}
-                                </span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <span className="text-[11.5px] min-[360px]:text-xs font-bold tabular-nums text-[var(--nl-ink)] text-right">
-                          {isAdmin && o.to ? o.to : ""}
-                        </span>
+                        {unassigned ? (
+                          <span className="nl-label px-2 py-0.5 rounded-full bg-[#e2701a] text-[#292929] whitespace-nowrap">
+                            Sem cleaner
+                          </span>
+                        ) : (
+                          <span className="nl-label text-[#8dddf0] min-w-0 truncate max-w-[45%] text-right">
+                            {cleaners.join(", ")}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
+                  {rows.length > 3 ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectDay(dayKey)}
+                      className="min-h-[34px] text-left nl-label text-[#46d3ec]"
+                    >
+                      +{rows.length - 3} mais reservas
+                    </button>
+                  ) : null}
                 </div>
               )}
-            </section>
+            </article>
           );
         })}
-      </div>
+      </section>
     </div>
   );
 }

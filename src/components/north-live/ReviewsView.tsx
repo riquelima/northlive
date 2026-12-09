@@ -29,7 +29,7 @@ export function ReviewsView({ alerts, nowMs }: ReviewsViewProps) {
   return (
     <div className="space-y-3.5">
       <div>
-        <h2 className="text-xl font-bold tracking-tight">
+        <h2 className="nl-headline">
           {average != null
             ? `Reviews · média ${average.toFixed(1)} em ${ratedCount}`
             : "Reviews"}
@@ -40,7 +40,7 @@ export function ReviewsView({ alerts, nowMs }: ReviewsViewProps) {
       </div>
 
       {!reviews.length ? (
-        <div className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface)] p-8 text-center">
+        <div className="nl-card p-8 text-center">
           <p className="text-sm text-[var(--nl-muted)]">
             Nenhum review nos últimos 7 dias.
           </p>
@@ -62,7 +62,7 @@ export function ReviewsView({ alerts, nowMs }: ReviewsViewProps) {
               <div
                 key={rev.id}
                 style={{ borderLeftColor: meta.hex }}
-                className="rounded-2xl border border-[var(--nl-border)] border-l-[5px] bg-[var(--nl-surface)] p-3.5 space-y-2"
+                className="nl-card p-4 space-y-2 border-l-[5px]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -72,7 +72,7 @@ export function ReviewsView({ alerts, nowMs }: ReviewsViewProps) {
                     >
                       {meta.label}
                     </span>
-                    <h4 className="text-[15.5px] font-bold leading-snug break-words">
+                    <h4 className="nl-title break-words">
                       {title}
                     </h4>
                   </div>
@@ -112,7 +112,7 @@ export function ReviewsView({ alerts, nowMs }: ReviewsViewProps) {
                     href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(rev.id)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 min-h-[44px] text-[#0A7A92] dark:text-[#46D3EC]"
+                    className="inline-flex items-center gap-1 min-h-[44px] text-[#46d3ec]"
                   >
                     <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                     Ver e-mail
@@ -122,7 +122,7 @@ export function ReviewsView({ alerts, nowMs }: ReviewsViewProps) {
                       href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(rev.b)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 min-h-[44px] text-[#0A7A92] dark:text-[#46D3EC]"
+                      className="inline-flex items-center gap-1 min-h-[44px] text-[#46d3ec]"
                     >
                       <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                       Booking #{rev.b}

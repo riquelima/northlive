@@ -12,6 +12,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+import { parseUsdAmount } from "@/lib/north-live/insights-engine";
 import {
   STATUS_META,
   computeCleaningStatus,
@@ -37,6 +38,13 @@ import type {
   ScheduledBooking,
   StatusEvent,
 } from "@/lib/north-live/types";
+import {
+  EmptyCard,
+  GlassHero,
+  HeroStat,
+  ScreenTitle,
+  SolidChip,
+} from "./MobileUI";
 
 interface AgendaViewProps {
   role?: "admin" | "team";
@@ -61,13 +69,13 @@ interface AgendaViewProps {
 const CONFIRMATION_OPTIONS = [
   {
     id: "confirmed",
-    label: "Confirmar",
-    active: "border-[#1F9D5A] bg-[#1F9D5A] text-white",
+    label: "Confirmar serviço",
+    active: "border-[#1f9d5a] bg-[#1f9d5a] text-white",
   },
   {
     id: "cancelled",
     label: "Cancelar",
-    active: "border-[#D93636] bg-[#D93636] text-white",
+    active: "border-[#d93636] bg-[#d93636] text-white",
   },
 ] as const;
 
@@ -79,6 +87,29 @@ const PAYMENT_METHODS: PaymentMethodOption[] = [
   "Cheque",
   "Cartão",
 ];
+
+const MONTHS_PT = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+];
+
+/** "8:00am" -> "08:00 AM", matching the approved screens. */
+function clockLabel(min: number | null | undefined): string {
+  const raw = formatTime(min);
+  const m = /^(\d{1,2}):(\d{2})(am|pm)$/.exec(raw);
+  if (!m) return raw;
+  return `${m[1].padStart(2, "0")}:${m[2]} ${m[3].toUpperCase()}`;
+}
 
 export function AgendaView({
   role = "admin",
@@ -109,9 +140,7 @@ export function AgendaView({
   const today = etParts(nowMs);
   const isToday = selectedDay === today.key;
   const dayParts = parseDayKey(selectedDay);
-  const dayTitle = isToday
-    ? `Hoje, ${weekdayShort(dayParts)} ${shortDate(selectedDay)}`
-    : `${weekdayShort(dayParts).replace(/^./, (c) => c.toUpperCase())} ${shortDate(selectedDay)}`;
+  const dayTitle = `${isToday ? "Hoje" : weekdayShort(dayParts).replace(/^./, (c) => c.toUpperCase())} · ${String(dayParts.d).padStart(2, "0")} ${MONTHS_PT[dayParts.m - 1]}`;
 
   const { visibleRows, goneRows, statusCounts } = useMemo(() => {
     const dayItems = Object.values(bookingsByKey).filter(
@@ -149,6 +178,16 @@ export function AgendaView({
     return { visibleRows: vis, goneRows: gone, statusCounts: counts };
   }, [bookingsByKey, events, hiddenBookings, nowMs, selectedDay, today]);
 
+  const expectedRevenue = useMemo(
+    () => visibleRows.reduce((sum, { o }) => sum + parseUsdAmount(o.to), 0),
+    [visibleRows],
+  );
+
+  const activeCount = useMemo(
+    () => visibleRows.filter(({ s }) => s.st !== "done").length,
+    [visibleRows],
+  );
+
   const teamFilterOptions = useMemo(() => {
     const labels = new Set<string>();
     for (const { o, s } of visibleRows) {
@@ -167,7 +206,9 @@ export function AgendaView({
       if (filterStatus !== "all" && s.st !== filterStatus) return false;
       if (selectedTeam !== "all") {
         const names = s.ps.length > 0 ? s.ps.map((p) => p.w) : o.pr || [];
-        const matchesTeam = names.some((n) => (teams[n]?.trim() || n.trim()) === selectedTeam);
+        const matchesTeam = names.some(
+          (n) => (teams[n]?.trim() || n.trim()) === selectedTeam,
+        );
         if (!matchesTeam) return false;
       }
       if (!q) return true;
@@ -185,71 +226,57 @@ export function AgendaView({
     });
   }, [visibleRows, filterStatus, selectedTeam, searchQuery, teams]);
 
-  const tiles: Array<{
+  const chips: Array<{
     key: "all" | CleaningStatus;
     label: string;
     count: number;
-    hex: string;
   }> = [
-    { key: "all", label: "Total", count: visibleRows.length, hex: "#0A7A92" },
-    { key: "late", label: "Atrasadas", count: statusCounts.late, hex: STATUS_META.late.hex },
-    { key: "warn", label: "Sem On the way", count: statusCounts.warn, hex: STATUS_META.warn.hex },
-    { key: "otw", label: "A caminho", count: statusCounts.otw, hex: STATUS_META.otw.hex },
-    { key: "clean", label: "Limpando", count: statusCounts.clean, hex: STATUS_META.clean.hex },
-    { key: "done", label: "Finalizadas", count: statusCounts.done, hex: STATUS_META.done.hex },
-    { key: "sched", label: "Agendadas", count: statusCounts.sched, hex: STATUS_META.sched.hex },
+    { key: "all", label: "Todas", count: visibleRows.length },
+    { key: "clean", label: "Limpando", count: statusCounts.clean },
+    { key: "otw", label: "A caminho", count: statusCounts.otw },
+    { key: "warn", label: "Sem OTW", count: statusCounts.warn },
+    { key: "late", label: "Atrasadas", count: statusCounts.late },
+    { key: "done", label: "Finalizadas", count: statusCounts.done },
+    { key: "sched", label: "Agendadas", count: statusCounts.sched },
   ];
 
   const fmtTs = (ts?: number) => (ts ? formatTime(etParts(ts).min) : "–");
 
   return (
-    <div className="space-y-3.5">
-      {/* Summary KPI tiles */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar snap-x snap-proximity scroll-px-3 pb-0.5">
-        {tiles
-          .filter((t) => t.key === "all" || t.count > 0 || filterStatus === t.key)
-          .map((tile) => {
-            const active = filterStatus === tile.key;
-            return (
-              <button
-                key={tile.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() =>
-                  setFilterStatus(
-                    filterStatus === tile.key && tile.key !== "all" ? "all" : tile.key,
-                  )
-                }
-                style={{ borderLeftColor: tile.hex, borderColor: active ? tile.hex : undefined }}
-                className={`flex-none min-w-[92px] min-h-[56px] px-3 py-2 rounded-2xl border border-[var(--nl-border)] border-l-[5px] text-left snap-start nl-tap ${
-                  active
-                    ? "bg-[var(--nl-surface-muted)] shadow-sm"
-                    : "bg-[var(--nl-surface)]"
-                }`}
-              >
-                <span className="block text-[22px] font-extrabold leading-none tabular-nums">
-                  {tile.count}
-                </span>
-                <span className="block text-[11px] font-medium text-[var(--nl-muted)] mt-1 whitespace-nowrap">
-                  {tile.label}
-                </span>
-              </button>
-            );
-          })}
-      </div>
+    <div className="flex flex-col gap-4">
+      <ScreenTitle title="Agenda" meta={dayTitle} />
 
-      {/* Day Header + Search */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-bold tracking-tight">{dayTitle}</h2>
-          <span className="text-xs font-medium text-[var(--nl-muted)]">
-            Atlanta (ET)
+      {/* Glanceable hero summary */}
+      <GlassHero>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="nl-label uppercase tracking-wider text-[#8dddf0]">
+              Receita prevista {isToday ? "hoje" : "no dia"}
+            </p>
+            <p className="nl-display tabular-nums mt-1 text-[var(--nl-ink)]">
+              {expectedRevenue.toLocaleString("en-US", {
+                style: "currency",
+                currency: "USD",
+              })}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec] nl-label tabular-nums">
+            {activeCount} ativas
           </span>
         </div>
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#12495e]/60">
+          <HeroStat label="Limpando" value={statusCounts.clean} tone="primary" />
+          <HeroStat label="A caminho" value={statusCounts.otw} />
+          <HeroStat label="Agendadas" value={statusCounts.sched} />
+        </div>
+      </GlassHero>
 
-        <div className="relative">
+      {/* Search pill */}
+      <label className="w-full block">
+        <span className="sr-only">Buscar na agenda</span>
+        <div className="relative flex items-center">
           <Search
-            className="w-4 h-4 text-[var(--nl-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-[18px] h-[18px] text-[#8dddf0] absolute left-3.5 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -257,77 +284,76 @@ export function AgendaView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar cliente, cleaner ou #booking"
-            className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base placeholder:text-[var(--nl-muted)] focus:outline-none focus:border-[#0A7A92]"
+            className="nl-input rounded-full min-h-[44px] pl-10 pr-4 text-[13px]"
           />
         </div>
+      </label>
 
-        {teamFilterOptions.length > 1 ? (
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar snap-x snap-proximity scroll-px-3 pb-0.5">
+      {/* Status filters */}
+      <div className="nl-chip-row" role="group" aria-label="Filtrar por status">
+        {chips
+          .filter((c) => c.key === "all" || c.count > 0 || filterStatus === c.key)
+          .map((chip) => (
             <button
+              key={chip.key}
               type="button"
-              aria-pressed={selectedTeam === "all"}
-              onClick={() => setSelectedTeam("all")}
-                className={`flex-none min-h-[44px] px-3 rounded-full text-xs font-semibold border snap-start nl-tap whitespace-nowrap ${
-                selectedTeam === "all"
-                  ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
-                  : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
-              }`}
+              aria-pressed={filterStatus === chip.key}
+              onClick={() =>
+                setFilterStatus(
+                  filterStatus === chip.key && chip.key !== "all"
+                    ? "all"
+                    : chip.key,
+                )
+              }
+              className="nl-chip"
             >
-              Todas equipes
+              {chip.label} ({chip.count})
             </button>
-            {teamFilterOptions.map((teamLabel) => {
-              const active = selectedTeam === teamLabel;
-              return (
-                <button
-                  key={teamLabel}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedTeam(active ? "all" : teamLabel)}
-                  className={`flex-none min-h-[44px] px-3 rounded-full text-xs font-semibold border snap-start nl-tap whitespace-nowrap ${
-                    active
-                      ? "bg-[#0A2E3C] text-white border-[#0A2E3C] dark:bg-[#0EC0E0] dark:text-[#06212C] dark:border-[#0EC0E0]"
-                      : "bg-[var(--nl-surface)] border-[var(--nl-border)] text-[var(--nl-ink)]"
-                  }`}
-                >
-                  {teamLabel}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-
-        <p className="text-xs text-[var(--nl-muted)] leading-relaxed">
-          {isAdmin
-            ? isToday
-              ? "Toque numa limpeza para ver endereço, telefone, lançar Zelle ou editar."
-              : "Dias à frente mostram o que o Booking Koala avisou por e-mail e recorrentes fixas (ex.: Naturalbody SPA). O total completo entra na véspera."
-            : isToday
-              ? "Toque numa limpeza para ver endereço, telefone da cliente e registrar pagamento."
-              : "Veja os agendamentos da equipe previstos para os próximos dias."}
-        </p>
+          ))}
       </div>
 
-      {/* Cleaning Cards */}
-      <div key={selectedDay} className="nl-screen-enter">
-      {!visibleRows.length ? (
-        <div className="rounded-2xl border border-dashed border-[var(--nl-border)] bg-[var(--nl-surface)] p-8 text-center">
-          <p className="text-sm font-medium text-[var(--nl-muted)]">
+      {/* Team filters */}
+      {teamFilterOptions.length > 1 ? (
+        <div className="nl-chip-row -mt-2" role="group" aria-label="Filtrar por equipe">
+          <button
+            type="button"
+            aria-pressed={selectedTeam === "all"}
+            onClick={() => setSelectedTeam("all")}
+            className="nl-chip"
+          >
+            Todas equipes
+          </button>
+          {teamFilterOptions.map((teamLabel) => {
+            const active = selectedTeam === teamLabel;
+            return (
+              <button
+                key={teamLabel}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedTeam(active ? "all" : teamLabel)}
+                className="nl-chip"
+              >
+                {teamLabel}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {/* Cleaning cards */}
+      <div key={selectedDay} className="nl-screen-enter flex flex-col gap-3">
+        {!visibleRows.length ? (
+          <EmptyCard>
             {gmailConnected
               ? "Nenhuma limpeza confirmada para este dia."
               : isAdmin
-                ? "Conecte o Gmail no topo para carregar as limpezas ao vivo."
+                ? "Conecte o Gmail para carregar as limpezas ao vivo."
                 : "Nenhuma limpeza carregada no momento. Aguarde a sincronização do administrador."}
-          </p>
-        </div>
-      ) : !filteredRows.length ? (
-        <div className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface)] p-8 text-center">
-          <p className="text-sm text-[var(--nl-muted)]">
-            Nenhuma limpeza corresponde ao filtro ou busca.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {filteredRows.map(({ o, s }) => {
+          </EmptyCard>
+        ) : !filteredRows.length ? (
+          <EmptyCard>Nenhuma limpeza corresponde ao filtro ou busca.</EmptyCard>
+        ) : (
+          filteredRows.map(({ o, s }) => {
             const meta = STATUS_META[s.st];
             const isExpanded = expandedKey === o.k;
             const names = s.ps.length > 0 ? s.ps.map((p) => p.w) : o.pr || [];
@@ -340,7 +366,7 @@ export function AgendaView({
 
             const subText =
               s.st === "late" && o.st != null
-                ? `+${today.min - o.st} min sem clock in`
+                ? `+${today.min - o.st} min`
                 : s.st === "clean" || s.st === "done"
                   ? `${formatDuration(s.work)} na casa`
                   : s.st === "warn" && s.noOtw
@@ -360,106 +386,78 @@ export function AgendaView({
             };
 
             return (
-              <div
-                key={o.k}
-                style={{ borderLeftColor: meta.hex }}
-                className="rounded-2xl border border-[var(--nl-border)] border-l-[6px] bg-[var(--nl-surface)] shadow-xs overflow-hidden transition-all duration-200"
-              >
+              <article key={o.k} className="nl-glass-card overflow-hidden">
                 <button
                   type="button"
                   aria-expanded={isExpanded}
                   onClick={() => setExpandedKey(isExpanded ? null : o.k)}
-                  className="w-full text-left p-3.5 active:bg-[var(--nl-surface-muted)]/70 nl-tap"
+                  className="w-full text-left p-4 pb-3 nl-press"
                 >
-                  <div className="nl-booking-summary flex items-start justify-between gap-2.5 max-[459px]:grid max-[459px]:grid-cols-[auto_minmax(0,1fr)] max-[459px]:gap-x-2 max-[459px]:gap-y-1">
-                    <span className="nl-booking-time text-[18px] font-extrabold tabular-nums whitespace-nowrap text-[var(--nl-ink)] max-[459px]:col-start-1 max-[459px]:row-start-1">
-                      {formatTime(o.st)}
-                    </span>
-
-                    <div className="nl-booking-identity min-w-0 flex-1 max-[459px]:col-span-2 max-[459px]:row-start-2">
-                      <div className="nl-booking-customer text-[16px] font-bold leading-snug break-words">
-                        {o.cu || `Booking #${o.id}`}
-                      </div>
-                      <div className="nl-booking-cleaners text-[13px] text-[var(--nl-muted)] flex flex-wrap items-center gap-1.5">
-                        <span className="min-w-0 break-words">{whoText}</span>
-                        {o.rec || o.src === "projected" || o.src === "post" ? (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#0EC0E0]/15 text-[#086A80] dark:text-[#46D3EC] text-[11px] font-semibold break-words">
-                            <Sparkles className="w-3 h-3 flex-none" aria-hidden="true" />
-                            {o.src === "post"
-                              ? "adiada"
-                              : o.src === "projected"
-                                ? o.fq || "recorrente"
-                                : "recorrente fixa"}
+                  <header className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex flex-col gap-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="nl-mono text-[#8dddf0] tabular-nums">
+                          {clockLabel(o.st)}
+                        </span>
+                        <SolidChip hex={meta.hex}>{meta.label}</SolidChip>
+                        {subText ? (
+                          <span className="text-[10px] text-[var(--nl-muted)] tabular-nums">
+                            {subText}
                           </span>
                         ) : null}
                       </div>
+                      <h2 className="nl-title text-[var(--nl-ink)] break-words">
+                        {o.cu || `Booking #${o.id}`}
+                      </h2>
                     </div>
-
-                    <div
-                      style={{ backgroundColor: meta.hex }}
-                      className="nl-booking-status flex-none rounded-xl px-2.5 py-1.5 text-white text-center shadow-xs max-[459px]:col-start-2 max-[459px]:row-start-1 max-[459px]:justify-self-end max-[459px]:px-2"
-                    >
-                      <span className="block text-[12px] font-bold leading-tight whitespace-nowrap max-[459px]:text-[11px]">
-                        {meta.label}
+                    {o.to ? (
+                      <span className="nl-headline text-[#46d3ec] tabular-nums whitespace-nowrap">
+                        {o.to}
                       </span>
-                      {subText ? (
-                        <span className="block text-[10px] font-medium opacity-95 tabular-nums whitespace-nowrap mt-0.5">
-                          {subText}
-                        </span>
-                      ) : null}
-                    </div>
+                    ) : null}
+                  </header>
+
+                  <div className="flex flex-col gap-1 mt-2.5">
+                    {o.ad ? (
+                      <p className="nl-body-sm text-[var(--nl-muted)] break-words">
+                        {o.ad}
+                      </p>
+                    ) : null}
+                    <p className="nl-body-sm text-[var(--nl-ink)] break-words">
+                      {whoText}
+                      {o.sv ? ` · ${o.sv}` : ""}
+                      {o.fq ? ` · ${o.fq}` : ""}
+                    </p>
+                    {o.rec || o.src === "projected" || o.src === "post" ? (
+                      <span className="inline-flex w-fit items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#0ec0e0]/15 text-[#46d3ec] text-[11px] font-semibold">
+                        <Sparkles className="w-3 h-3 flex-none" aria-hidden="true" />
+                        {o.src === "post"
+                          ? "adiada"
+                          : o.src === "projected"
+                            ? o.fq || "recorrente"
+                            : "recorrente fixa"}
+                      </span>
+                    ) : null}
                   </div>
-
-                  {/* Payment pill & inline step timestamps */}
-                  {(pay || (s.st === "done" && !/\bcc\b/i.test(o.pm || "")) || s.ps.length > 0) && (
-                    <div className="mt-2.5 pt-2 border-t border-[var(--nl-border)]/70 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px]">
-                      {pay ? (
-                        <span className="inline-flex max-w-full min-w-0 items-center whitespace-normal break-words px-2 py-0.5 rounded-lg font-semibold bg-[#1F9D5A]/15 text-[#147A43] dark:text-[#5BE397]">
-                          Cliente pagou {paySummary}
-                        </span>
-                      ) : s.st === "done" && !/\bcc\b/i.test(o.pm || "") ? (
-                        <span className="inline-flex max-w-full min-w-0 items-center whitespace-normal break-words px-2 py-0.5 rounded-lg font-semibold bg-[#E2701A]/15 text-[#B5540E] dark:text-[#FF9E57]">
-                          Ainda sem pagamento registrado
-                        </span>
-                      ) : null}
-
-                      {s.ps.map((p, idx) => (
-                        <span
-                          key={`${p.w}-${idx}`}
-                          className="inline-flex flex-wrap items-center gap-x-2.5 text-[var(--nl-ink)] tabular-nums"
-                        >
-                          {p.otw ? (
-                            <span>
-                              <i className="not-italic text-[var(--nl-muted)]">On the way</i>{" "}
-                              {fmtTs(p.otw)}
-                            </span>
-                          ) : null}
-                          {p.in ? (
-                            <span>
-                              <i className="not-italic text-[var(--nl-muted)]">Chegou</i>{" "}
-                              {fmtTs(p.in)}
-                              {o.st != null && etParts(p.in).min - o.st > 10
-                                ? ` (+${etParts(p.in).min - o.st})`
-                                : ""}
-                            </span>
-                          ) : null}
-                          {p.out ? (
-                            <span>
-                              <i className="not-italic text-[var(--nl-muted)]">Saiu</i>{" "}
-                              {fmtTs(p.out)}
-                            </span>
-                          ) : null}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                 </button>
 
-                <div className="px-3.5 pb-3">
+                <footer className="px-4 pb-4 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#12495e]/60">
+                    <span className="nl-label text-[var(--nl-muted)] truncate">
+                      {o.id ? `#${o.id}` : "Recorrente"}
+                      {o.pm ? ` · ${o.pm}` : ""}
+                    </span>
+                    {pay ? (
+                      <span className="nl-label text-[#5be397] whitespace-nowrap">
+                        Pago
+                      </span>
+                    ) : null}
+                  </div>
+
                   <div
                     role="group"
                     aria-label="Confirmação da reserva"
-                    className="grid grid-cols-2 gap-1.5"
+                    className="grid grid-cols-2 gap-2"
                   >
                     {CONFIRMATION_OPTIONS.map((opt) => {
                       const current = confirmations[o.k]?.status ?? null;
@@ -470,10 +468,10 @@ export function AgendaView({
                           type="button"
                           aria-pressed={active}
                           onClick={() => void onSetConfirmation(o.k, opt.id)}
-                          className={`min-h-[44px] rounded-xl border text-[11px] font-bold nl-tap ${
+                          className={`min-h-[40px] rounded-full border nl-label nl-press ${
                             active
                               ? opt.active
-                              : "border-[var(--nl-border)] bg-[var(--nl-surface)] text-[var(--nl-muted)]"
+                              : "border-[#0ec0e0]/35 bg-[#0ec0e0]/10 text-[#8dddf0]"
                           }`}
                         >
                           {opt.label}
@@ -481,20 +479,19 @@ export function AgendaView({
                       );
                     })}
                   </div>
-                </div>
+                </footer>
 
-                {/* Expanded Detail Drawer */}
+                {/* Expanded detail drawer */}
                 {isExpanded ? (
-                  <div className="nl-drawer-open bg-[var(--nl-surface-muted)] border-t border-[var(--nl-border)] p-3.5 space-y-3.5 text-[13.5px]">
+                  <div className="nl-drawer-open bg-[var(--nl-low)] border-t border-[var(--nl-border)] p-4 space-y-3.5 text-[13.5px]">
                     <div className="grid grid-cols-1 gap-3">
-                      {/* Cleaning Info */}
                       <div>
-                        <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--nl-muted)] mb-1">
+                        <h3 className="nl-label uppercase tracking-wider text-[var(--nl-muted)] mb-1">
                           Limpeza
                         </h3>
                         <p className="font-semibold tabular-nums">
-                          {formatTime(o.st)}
-                          {o.en ? ` – ${formatTime(o.en)}` : ""}
+                          {clockLabel(o.st)}
+                          {o.en ? ` – ${clockLabel(o.en)}` : ""}
                           {o.id ? ` · #${o.id}` : ""}
                         </p>
                         {o.sv || o.fq ? (
@@ -508,20 +505,19 @@ export function AgendaView({
                           </p>
                         ) : null}
                         {s.noOtw ? (
-                          <p className="text-[#D93636] font-medium mt-1">
+                          <p className="text-[#ff8b8b] font-medium mt-1">
                             Booking Koala avisou às {fmtTs(s.noOtw)}: ninguém marcou On the way.
                           </p>
                         ) : null}
                         {s.noIn ? (
-                          <p className="text-[#D93636] font-medium mt-0.5">
+                          <p className="text-[#ff8b8b] font-medium mt-0.5">
                             Booking Koala avisou às {fmtTs(s.noIn)}: ninguém fez clock in.
                           </p>
                         ) : null}
                       </div>
 
-                      {/* Cleaners Progress */}
                       <div>
-                        <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--nl-muted)] mb-1">
+                        <h3 className="nl-label uppercase tracking-wider text-[var(--nl-muted)] mb-1">
                           Cleaners
                         </h3>
                         {s.ps.length > 0 ? (
@@ -545,13 +541,12 @@ export function AgendaView({
                         )}
                       </div>
 
-                      {/* Client + Payment Entry */}
                       <div className="space-y-2">
-                        <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--nl-muted)]">
+                        <h3 className="nl-label uppercase tracking-wider text-[var(--nl-muted)]">
                           Cliente & Pagamento
                         </h3>
                         {pay ? (
-                          <p className="text-[#147A43] dark:text-[#5BE397] font-semibold">
+                          <p className="text-[#5be397] font-semibold">
                             Pagou{" "}
                             {pay.p
                               .map(
@@ -566,12 +561,11 @@ export function AgendaView({
                             {pay.ok ? "" : " · nome parecido, confira"}
                           </p>
                         ) : (
-                          <p className="text-[#B5540E] dark:text-[#FF9E57] font-medium">
+                          <p className="text-[#ff9e57] font-medium">
                             Sem pagamento registrado
                           </p>
                         )}
 
-                        {/* Manual Zelle / Cash / Check entry */}
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           <input
                             type="text"
@@ -584,7 +578,7 @@ export function AgendaView({
                                 [o.k]: { ...draft, amount: e.target.value },
                               }))
                             }
-                            className="w-28 min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base tabular-nums"
+                            className="nl-input w-28 min-h-[44px] px-3 text-base tabular-nums"
                           />
                           <select
                             value={draft.method}
@@ -594,7 +588,7 @@ export function AgendaView({
                                 [o.k]: { ...draft, method: e.target.value },
                               }))
                             }
-                            className="min-h-[44px] px-2.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-base"
+                            className="nl-input min-h-[44px] px-2.5 text-base w-auto"
                           >
                             {PAYMENT_METHODS.map((m) => (
                               <option key={m} value={m}>
@@ -620,7 +614,7 @@ export function AgendaView({
                                 setBusyKey(null);
                               }
                             }}
-                            className="min-h-[44px] px-3.5 rounded-xl bg-[#0A7A92] text-white font-semibold text-sm active:scale-[0.98] disabled:opacity-50"
+                            className="nl-btn-primary min-h-[44px] px-3.5 text-sm disabled:opacity-50"
                           >
                             Marcar pago
                           </button>
@@ -636,21 +630,20 @@ export function AgendaView({
                                   setBusyKey(null);
                                 }
                               }}
-                              className="min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium"
+                              className="min-h-[44px] px-3 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium"
                             >
                               Desfazer
                             </button>
                           ) : null}
                         </div>
 
-                        {/* Contact & Quick Actions */}
                         <div className="flex flex-wrap gap-2 pt-2">
                           {o.ph ? (
                             <a
                               href={`tel:${o.ph.replace(/[^+\d]/g, "")}`}
-                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium"
+                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium"
                             >
-                              <Phone className="w-4 h-4 text-[#0A7A92]" aria-hidden="true" />
+                              <Phone className="w-4 h-4 text-[#46d3ec]" aria-hidden="true" />
                               {o.ph}
                             </a>
                           ) : null}
@@ -659,9 +652,9 @@ export function AgendaView({
                               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.ad)}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium"
+                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium"
                             >
-                              <MapPin className="w-4 h-4 text-[#0A7A92]" aria-hidden="true" />
+                              <MapPin className="w-4 h-4 text-[#46d3ec]" aria-hidden="true" />
                               <span className="truncate max-w-[230px]">{o.ad}</span>
                             </a>
                           ) : null}
@@ -674,7 +667,7 @@ export function AgendaView({
                                 href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(o.id)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-semibold text-[#0A7A92] dark:text-[#46D3EC]"
+                                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-semibold text-[#46d3ec]"
                               >
                                 <ExternalLink className="w-4 h-4" aria-hidden="true" />
                                 Abrir no Booking Koala
@@ -698,7 +691,7 @@ export function AgendaView({
                                   setBusyKey(null);
                                 }
                               }}
-                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium text-[#D93636] nl-tap"
+                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium text-[#ff8b8b] nl-press"
                             >
                               <EyeOff className="w-4 h-4" aria-hidden="true" />
                               Tirar da agenda
@@ -714,16 +707,15 @@ export function AgendaView({
                     </div>
                   </div>
                 ) : null}
-              </div>
+              </article>
             );
-          })}
-        </div>
-      )}
+          })
+        )}
       </div>
 
-      {/* Removed / Unconfirmed Cleanings Section */}
+      {/* Removed / unconfirmed cleanings */}
       {goneRows.length > 0 ? (
-        <details className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface)] p-3.5 text-sm text-[var(--nl-muted)]">
+        <details className="nl-card p-4 text-sm text-[var(--nl-muted)]">
           <summary className="cursor-pointer font-semibold flex items-center justify-between list-none min-h-[36px]">
             <span>Saíram da agenda deste dia ({goneRows.length})</span>
             <ChevronDown className="w-4 h-4" aria-hidden="true" />
@@ -738,7 +730,7 @@ export function AgendaView({
                 >
                   <div>
                     <b className="text-[var(--nl-ink)] tabular-nums">
-                      {formatTime(o.st)}
+                      {clockLabel(o.st)}
                     </b>{" "}
                     <span className="text-[var(--nl-ink)] font-medium">
                       {o.cu || `#${o.id}`}
@@ -757,7 +749,7 @@ export function AgendaView({
                           setBusyKey(null);
                         }
                       }}
-                      className="inline-flex items-center gap-1 min-h-[38px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface-muted)] text-[var(--nl-ink)] text-xs font-semibold nl-tap"
+                      className="inline-flex items-center gap-1 min-h-[38px] px-3 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-muted)] text-[var(--nl-ink)] text-xs font-semibold nl-press"
                     >
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       Voltar pra agenda

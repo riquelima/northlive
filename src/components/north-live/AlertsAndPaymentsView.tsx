@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Mail, Trash2 } from "lucide-react";
+import { ExternalLink, Mail, Megaphone, Send, Trash2 } from "lucide-react";
 import {
   ALERT_KIND_META,
+  CRITICAL_ALERT_KINDS,
   computeDailyPaymentTotals,
   isBookingVisible,
   normalizeName,
@@ -21,6 +22,7 @@ import type {
   MessageKind,
   ScheduledBooking,
 } from "@/lib/north-live/types";
+import { EmptyCard, GlassHero, ScreenTitle, Segmented, SolidChip } from "./MobileUI";
 
 interface AlertsAndPaymentsViewProps {
   mode: "alertas" | "pag";
@@ -31,6 +33,16 @@ interface AlertsAndPaymentsViewProps {
   onDismissAlert?: (id: string) => void;
   paidManual: Record<string, ManualPaymentEntry>;
   nowMs: number;
+  isAdmin?: boolean;
+  onSendBroadcast?: (payload: {
+    title: string;
+    message: string;
+    audience: "team" | "all";
+  }) => Promise<{
+    sent: number;
+    totalTargets: number;
+    whatsapp?: { configured: boolean; ok: boolean; error?: string };
+  }>;
 }
 
 const formatUsd = (val: number) =>
@@ -42,6 +54,24 @@ const formatUsd = (val: number) =>
 
 /** Only the newest cards mount at once; a week can hold hundreds of alerts. */
 const PAGE_SIZE = 40;
+
+const RESERVA_KINDS = new Set<MessageKind>([
+  "newb",
+  "unas",
+  "movu",
+  "mod",
+  "post",
+  "canc",
+  "creq",
+  "sreq",
+  "bdec",
+  "acc",
+  "chk",
+]);
+
+const RECEIVED_KINDS = new Set<MessageKind>(["rcv", "dep", "pay", "ref", "tip"]);
+
+type AlertGroup = "all" | "critical" | "bookings" | "received" | "pending";
 
 interface SwipeableAlertCardProps {
   item: AlertItem;
@@ -127,12 +157,12 @@ function SwipeableAlertCard({
         contentVisibility: "auto",
         containIntrinsicSize: "auto 120px",
       }}
-      className="relative overflow-hidden rounded-2xl"
+      className="relative overflow-hidden rounded-[20px]"
     >
       {swipingActive ? (
         <div
           aria-hidden="true"
-          className={`absolute inset-0 rounded-2xl bg-[#D93636] text-white flex items-center px-4 text-xs font-bold gap-1.5 ${
+          className={`absolute inset-0 rounded-[20px] bg-[#d93636] text-white flex items-center px-4 text-xs font-bold gap-1.5 ${
             offsetX < 0 ? "justify-end" : "justify-start"
           }`}
         >
@@ -174,40 +204,32 @@ function SwipeableAlertCard({
             ? "none"
             : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
         }}
-        className="relative rounded-2xl border border-[var(--nl-border)] border-l-[5px] bg-[var(--nl-surface)] p-3.5 space-y-1.5 touch-pan-y select-none cursor-grab active:cursor-grabbing"
+        className="relative nl-card rounded-[20px] border-l-[5px] p-4 flex flex-col gap-2 touch-pan-y select-none cursor-grab active:cursor-grabbing"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <span
-              style={{ color: hex }}
-              className="block text-xs font-bold uppercase tracking-wide"
-            >
-              {label}
-              {item.amt ? ` · ${item.amt}` : ""}
-            </span>
-            <h4 className="text-[15.5px] font-bold leading-snug break-words">
-              {title}
-            </h4>
-          </div>
-          <time className="text-xs text-[var(--nl-muted)] tabular-nums whitespace-nowrap pt-0.5">
-            {relativeWhen(item.t, nowMs)}
-          </time>
+        <div className="flex items-center justify-between gap-2">
+          <SolidChip hex={hex}>
+            {label}
+            {item.amt ? ` · ${item.amt}` : ""}
+          </SolidChip>
+          <span className="nl-mono text-[var(--nl-muted)] tabular-nums whitespace-nowrap">
+            {item.b ? `#${item.b}` : relativeWhen(item.t, nowMs)}
+          </span>
         </div>
 
+        <h3 className="nl-title text-[var(--nl-ink)] break-words">{title}</h3>
+
         {detail ? (
-          <p className="text-[13px] text-[var(--nl-muted)] leading-relaxed break-words">
-            {detail}
-          </p>
+          <p className="nl-body-sm text-[var(--nl-muted)] break-words">{detail}</p>
         ) : null}
 
         {item.k !== "notice" || item.b ? (
-          <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold">
+          <div className="flex flex-wrap gap-3 pt-1">
             {item.k !== "notice" ? (
               <a
                 href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(item.id)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 min-h-[44px] text-[#0A7A92] dark:text-[#46D3EC]"
+                className="inline-flex items-center gap-1 min-h-[44px] nl-label text-[#46d3ec]"
               >
                 <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                 Ver e-mail
@@ -218,7 +240,7 @@ function SwipeableAlertCard({
                 href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(item.b)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 min-h-[44px] text-[#0A7A92] dark:text-[#46D3EC]"
+                className="inline-flex items-center gap-1 min-h-[44px] nl-label text-[#46d3ec]"
               >
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 Booking #{item.b}
@@ -240,15 +262,21 @@ export function AlertsAndPaymentsView({
   onDismissAlert,
   paidManual,
   nowMs,
+  isAdmin = false,
+  onSendBroadcast,
 }: AlertsAndPaymentsViewProps) {
-  const [selectedKind, setSelectedKind] = useState<"all" | MessageKind>("all");
+  const [group, setGroup] = useState<AlertGroup>("all");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [noticeMessage, setNoticeMessage] = useState("");
+  const [noticeSending, setNoticeSending] = useState(false);
+  const [noticeFeedback, setNoticeFeedback] = useState<string | null>(null);
+  const [noticeError, setNoticeError] = useState(false);
   const today = etParts(nowMs);
   const tabKey = mode === "alertas" ? "a" : "p";
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [mode, selectedKind]);
+  }, [mode, group]);
 
   const items = useMemo(() => {
     const cutoff = nowMs - 7 * 86_400_000;
@@ -257,23 +285,36 @@ export function AlertsAndPaymentsView({
         if (dismissedAlerts?.[a.id]) return false;
         const meta = ALERT_KIND_META[a.k];
         if (!meta) return false;
-        // Alertas espelha tudo (agenda, pagamentos e reviews); Pagamentos só "p".
         const matchesTab = tabKey === "a" || meta.tab === tabKey;
         return matchesTab && a.t > cutoff;
       })
       .sort((a, b) => b.t - a.t);
   }, [alerts, dismissedAlerts, nowMs, tabKey]);
 
-  const distinctKinds = useMemo(
-    () => [...new Set(items.map((a) => a.k))],
-    [items],
-  );
+  const groupOptions = useMemo(() => {
+    if (mode === "pag") {
+      return [
+        { id: "all" as const, label: "Todos" },
+        { id: "received" as const, label: "Recebidos" },
+        { id: "pending" as const, label: "Pendentes" },
+      ];
+    }
+    return [
+      { id: "all" as const, label: "Todos" },
+      { id: "critical" as const, label: "Críticos" },
+      { id: "bookings" as const, label: "Reservas" },
+    ];
+  }, [mode]);
 
-  const visibleItems = useMemo(
-    () =>
-      items.filter((a) => selectedKind === "all" || a.k === selectedKind),
-    [items, selectedKind],
-  );
+  const visibleItems = useMemo(() => {
+    return items.filter((a) => {
+      if (group === "all") return true;
+      if (group === "critical") return CRITICAL_ALERT_KINDS.has(a.k);
+      if (group === "bookings") return RESERVA_KINDS.has(a.k);
+      if (group === "received") return RECEIVED_KINDS.has(a.k);
+      return !RECEIVED_KINDS.has(a.k);
+    });
+  }, [items, group]);
 
   const shownItems = visibleItems.slice(0, visibleCount);
   const remainingItems = visibleItems.length - shownItems.length;
@@ -288,87 +329,133 @@ export function AlertsAndPaymentsView({
 
   const allBookings = useMemo(() => Object.values(bookingsByKey), [bookingsByKey]);
 
-  return (
-    <div className="space-y-3.5">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight">
-          {mode === "alertas" ? "Alertas" : "Pagamentos"}
-        </h2>
-        <p className="text-xs text-[var(--nl-muted)] mt-0.5 leading-relaxed">
-          {mode === "alertas"
-            ? "Últimos 7 dias: agendamentos, cancelamentos, pagamentos, depósitos e reviews, em ordem de chegada."
-            : "Últimos 7 dias: Square, Venmo, Zelle manual, depósitos, cartão recusado, cartão novo, dinheiro/cheque, gorjetas e faturas."}
-        </p>
-      </div>
+  async function handleSendNotice() {
+    const message = noticeMessage.trim();
+    if (!message || !onSendBroadcast || noticeSending) return;
+    setNoticeSending(true);
+    setNoticeFeedback(null);
+    setNoticeError(false);
+    try {
+      const res = await onSendBroadcast({ title: "", message, audience: "all" });
+      setNoticeMessage("");
+      const waText = res.whatsapp?.ok
+        ? " e no grupo do WhatsApp"
+        : res.whatsapp?.configured
+          ? " (WhatsApp falhou)"
+          : "";
+      setNoticeFeedback(
+        res.sent > 0
+          ? `Aviso enviado para ${res.sent} aparelho(s)${waText}.`
+          : `Aviso publicado nos Alertas${waText}.`,
+      );
+      setNoticeError(Boolean(res.whatsapp && !res.whatsapp.ok));
+    } catch (err) {
+      setNoticeError(true);
+      setNoticeFeedback(
+        err instanceof Error ? err.message : "Não foi possível enviar o aviso.",
+      );
+    } finally {
+      setNoticeSending(false);
+    }
+  }
 
-      {/* Daily Payment Hero Strip (Pagamentos tab) */}
+  return (
+    <div className="flex flex-col gap-4">
+      <ScreenTitle
+        title={mode === "alertas" ? "Alertas" : "Pagamentos"}
+        meta="Últimos 7 dias"
+      />
+
+      {mode === "alertas" && isAdmin && onSendBroadcast ? (
+        <GlassHero>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="nl-headline text-[var(--nl-ink)]">Enviar Aviso / Push</h2>
+            <Megaphone className="w-5 h-5 text-[#46d3ec]" aria-hidden="true" />
+          </div>
+          <input
+            type="text"
+            maxLength={300}
+            value={noticeMessage}
+            onChange={(e) => setNoticeMessage(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void handleSendNotice();
+            }}
+            placeholder="Escreva a notificação para a equipe…"
+            className="nl-input"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="nl-body-sm text-[var(--nl-muted)]">
+              App + grupo do WhatsApp
+            </span>
+            <button
+              type="button"
+              disabled={noticeSending || !noticeMessage.trim()}
+              onClick={() => void handleSendNotice()}
+              className="nl-btn-primary min-h-[40px] text-[11px] disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" aria-hidden="true" />
+              {noticeSending ? "Enviando…" : "Enviar Agora"}
+            </button>
+          </div>
+          {noticeFeedback ? (
+            <p
+              className={`nl-body-sm ${noticeError ? "text-[#ff8b8b]" : "text-[#5be397]"}`}
+            >
+              {noticeFeedback}
+            </p>
+          ) : null}
+        </GlassHero>
+      ) : null}
+
       {mode === "pag" && dailyTotals ? (
-        <div className="rounded-2xl bg-[#0A2E3C] text-white p-4 shadow-md border border-[#1D6480]/50">
+        <GlassHero>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#B3C8D1]">
+            <span className="nl-label uppercase tracking-wider text-[#8dddf0]">
               Recebido hoje
             </span>
-            <span className="text-2xl font-extrabold tabular-nums text-[#0EC0E0]">
+            <span className="nl-display text-[#46d3ec] tabular-nums">
               {formatUsd(dailyTotals.total)}
             </span>
           </div>
-          <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10 text-center">
-            <div className="rounded-xl bg-white/5 px-2 py-2">
-              <span className="block text-[11px] text-[#B3C8D1]">Square</span>
-              <span className="block text-sm font-bold tabular-nums mt-0.5">
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#12495e]/60 text-center">
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">Square</span>
+              <span className="block nl-title tabular-nums mt-0.5">
                 {formatUsd(dailyTotals.square)}
               </span>
             </div>
-            <div className="rounded-xl bg-white/5 px-2 py-2">
-              <span className="block text-[11px] text-[#B3C8D1]">Venmo</span>
-              <span className="block text-sm font-bold tabular-nums mt-0.5">
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">Venmo</span>
+              <span className="block nl-title tabular-nums mt-0.5">
                 {formatUsd(dailyTotals.venmo)}
               </span>
             </div>
-            <div className="rounded-xl bg-white/5 px-2 py-2 col-span-2 min-[400px]:col-span-1">
-              <span className="block text-[11px] text-[#B3C8D1]">Zelle</span>
-              <span className="block text-sm font-bold tabular-nums mt-0.5">
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">Zelle</span>
+              <span className="block nl-title tabular-nums mt-0.5">
                 {formatUsd(dailyTotals.zelle)}
               </span>
             </div>
           </div>
-        </div>
+        </GlassHero>
       ) : null}
 
-      {/* Compact native filter for narrow phones; scrollable chips at wider widths */}
-      <label htmlFor={`alert-kind-filter-${mode}`} className="sr-only">
-        Filtrar {mode === "alertas" ? "alertas" : "pagamentos"} por tipo
-      </label>
-      <select
-        id={`alert-kind-filter-${mode}`}
-        value={selectedKind}
-        onChange={(e) => setSelectedKind(e.target.value as "all" | MessageKind)}
-        className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm"
-      >
-        <option value="all">Todos · {items.length}</option>
-        {distinctKinds.map((kind) => {
-          const meta = ALERT_KIND_META[kind];
-          const count = items.filter((item) => item.k === kind).length;
-          return (
-            <option key={kind} value={kind}>
-              {meta?.label || kind} · {count}
-            </option>
-          );
-        })}
-      </select>
+      <Segmented
+        options={groupOptions}
+        value={group}
+        onChange={setGroup}
+        ariaLabel={`Filtrar ${mode === "alertas" ? "alertas" : "pagamentos"}`}
+      />
 
-      {/* Items List */}
       {!visibleItems.length ? (
-        <div className="rounded-2xl border border-[var(--nl-border)] bg-[var(--nl-surface)] p-8 text-center">
-          <p className="text-sm text-[var(--nl-muted)]">Nada nos últimos 7 dias.</p>
-        </div>
+        <EmptyCard>Nada nos últimos 7 dias.</EmptyCard>
       ) : (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2.5">
           {shownItems.map((item) => {
             const meta = ALERT_KIND_META[item.k] || {
               label: item.k,
               tab: tabKey,
-              hex: "#64748B",
+              hex: "#64748b",
             };
             const title =
               item.cu || (item.b ? `Booking #${item.b}` : meta.label);
@@ -406,7 +493,7 @@ export function AlertsAndPaymentsView({
             <button
               type="button"
               onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-semibold nl-tap"
+              className="w-full min-h-[44px] rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] nl-label text-[var(--nl-ink)] nl-press"
             >
               Mostrar mais {Math.min(PAGE_SIZE, remainingItems)} · restam{" "}
               {remainingItems}
