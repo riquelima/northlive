@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>North Live · Equipes &amp; Escalas</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0EC0E0',
+        'on-primary': '#031E29',
+        'primary-bright': '#46D3EC',
+        'primary-soft': '#8DDDF0',
+        'primary-container': '#004E5C',
+        'on-primary-container': '#D8F6FF',
+        'secondary': '#12495E',
+        'on-secondary': '#E1F4FF',
+        'background': '#031E29',
+        'on-background': '#F4FAFD',
+        'surface': '#06212C',
+        'on-surface': '#F4FAFD',
+        'surface-container-low': '#082936',
+        'surface-container': '#0A2E3C',
+        'surface-container-high': '#113F52',
+        'on-surface-variant': '#9BB8C4',
+        'outline': '#1D6480',
+        'outline-variant': '#12495E',
+        'status-sched': '#64748B',
+        'on-status-sched': '#F8FAFC',
+        'status-warn': '#E2701A',
+        'on-status-warn': '#292929',
+        'status-otw': '#C99700',
+        'on-status-otw': '#031E29',
+        'status-clean': '#0A7A92',
+        'on-status-clean': '#FFFFFF',
+        'status-done': '#1F9D5A',
+        'on-status-done': '#232323',
+        'status-late': '#D93636',
+        'on-status-late': '#FFFFFF',
+        'error': '#D93636',
+        'on-error': '#FFFFFF',
+        'success': '#1F9D5A',
+        'on-success': '#232323',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '16px',
+        'lg': '22px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;family=Wix+Madefor+Display:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+  <link rel="icon" href="/brand/icon-192.png">
+</head>
+<body class="bg-gradient-to-b from-background via-surface to-surface-container text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto relative pb-12" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div aria-hidden="true" class="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-[390px] h-72 bg-gradient-to-b from-primary/15 via-primary-container/10 to-transparent blur-2xl"></div>
+
+    <!-- Contextual iOS Navigation Bar -->
+    <header class="sticky top-0 z-30 px-page-margin pt-gutter-lg pb-gutter-md bg-background/70 backdrop-blur-2xl border-b border-outline-variant/50 flex items-center justify-between gap-gutter-md">
+      <a href="configura_es.html" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-container-high/70 border border-outline/45 text-primary-bright">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Ajustes</span>
+      </a>
+      <h1 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Equipes &amp; Escalas</h1>
+      <button type="button" aria-label="Salvar escalas" class="inline-flex items-center px-3 py-1.5 rounded-full bg-primary/20 border border-primary/40 text-primary-soft">
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Salvar</span>
+      </button>
+    </header>
+
+    <main class="relative z-10 px-page-margin pt-gutter-lg flex flex-col gap-gutter-lg">
+      <!-- Intro Summary Glass Card -->
+      <section class="rounded-xl bg-gradient-to-br from-surface-container-high/80 via-surface-container/70 to-primary-container/40 backdrop-blur-2xl border border-primary/30 shadow-[0_14px_34px_rgba(0,12,18,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] p-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div>
+          <p class="font-label text-label-sm text-primary-soft uppercase tracking-wider" data-design-text-token="label-sm">Cleaners ativas</p>
+          <p class="font-headline text-headline-lg-mobile text-on-surface tabular-nums mt-gutter-xs" data-design-text-token="headline-lg-mobile">6 profissionais</p>
+          <p class="font-body text-body-sm text-on-surface-variant text-balance mt-gutter-xs" data-design-text-token="body-sm">Defina a equipe de cada cleaner e revise as rotas da semana.</p>
+        </div>
+      </section>
+
+      <!-- Team Filter Pills -->
+      <div class="grid grid-cols-3 p-1 rounded-full bg-background/70 backdrop-blur-xl border border-outline/40">
+        <button type="button" class="py-2 px-3 rounded-full bg-gradient-to-r from-primary-soft to-primary text-on-primary">
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Todas</span>
+        </button>
+        <button type="button" class="py-2 px-3 rounded-full text-on-surface-variant">
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Equipe A</span>
+        </button>
+        <button type="button" class="py-2 px-3 rounded-full text-on-surface-variant">
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Equipe B</span>
+        </button>
+      </div>
+
+      <!-- Cleaner & Team Assignment Cards -->
+      <section class="flex flex-col gap-gutter-md" aria-label="Lista de cleaners e escalas">
+        <article class="rounded-xl bg-surface-container/75 backdrop-blur-2xl border border-outline/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div>
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Melissa Romero</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Roswell &amp; Cumming · Seg–Sáb</p>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-primary/20 border border-primary/40 text-primary-bright font-label text-label-sm">Equipe A</span>
+          </div>
+          <div class="grid grid-cols-6 gap-1.5 pt-gutter-sm border-t border-outline-variant/60 text-center">
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Seg</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Ter</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Qua</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Qui</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Sex</span>
+            <span class="py-1 rounded-sm bg-background/50 text-on-surface-variant font-label text-label-sm">Sáb</span>
+          </div>
+        </article>
+
+        <article class="rounded-xl bg-surface-container/75 backdrop-blur-2xl border border-outline/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div>
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Nair Nara Marinho</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Sandy Springs · Seg–Sex</p>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-primary/20 border border-primary/40 text-primary-bright font-label text-label-sm">Equipe A</span>
+          </div>
+          <div class="grid grid-cols-6 gap-1.5 pt-gutter-sm border-t border-outline-variant/60 text-center">
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Seg</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Ter</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Qua</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Qui</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Sex</span>
+            <span class="py-1 rounded-sm bg-background/50 text-on-surface-variant font-label text-label-sm">Sáb</span>
+          </div>
+        </article>
+
+        <article class="rounded-xl bg-surface-container/75 backdrop-blur-2xl border border-outline/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div>
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Paula Moreira</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Milton &amp; Douglasville · Ter–Sáb</p>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-secondary border border-outline/60 text-on-secondary font-label text-label-sm">Equipe B</span>
+          </div>
+          <div class="grid grid-cols-6 gap-1.5 pt-gutter-sm border-t border-outline-variant/60 text-center">
+            <span class="py-1 rounded-sm bg-background/50 text-on-surface-variant font-label text-label-sm">Seg</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Ter</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Qua</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Qui</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Sex</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Sáb</span>
+          </div>
+        </article>
+
+        <article class="rounded-xl bg-surface-container/75 backdrop-blur-2xl border border-outline/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div>
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Amanda Inacio</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Marietta &amp; Atlanta · Seg–Sex</p>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-secondary border border-outline/60 text-on-secondary font-label text-label-sm">Equipe B</span>
+          </div>
+          <div class="grid grid-cols-6 gap-1.5 pt-gutter-sm border-t border-outline-variant/60 text-center">
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Seg</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Ter</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Qua</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Qui</span>
+            <span class="py-1 rounded-sm bg-primary/25 text-primary-soft font-label text-label-sm">Sex</span>
+            <span class="py-1 rounded-sm bg-background/50 text-on-surface-variant font-label text-label-sm">Sáb</span>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+
+  <script src="preview.js" defer></script>
+</body></html>
