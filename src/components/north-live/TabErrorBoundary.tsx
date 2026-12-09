@@ -56,7 +56,7 @@ export class TabErrorBoundary extends React.Component<
           <button
             type="button"
             onClick={this.reset}
-            className="w-full min-h-[44px] rounded-xl bg-[#0A7A92] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 nl-tap"
+            className="w-full min-h-[44px] rounded-xl bg-[0A7A92] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 nl-tap"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
             Tentar de novo

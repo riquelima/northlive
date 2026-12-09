@@ -19,6 +19,18 @@
   --nl-outline: #1d6480;
   --nl-ink: #f4fafd;
   --nl-muted: #9bb8c4;
+  --nl-subtle: #b3c8d1;
+  --nl-primary: #0ec0e0;
+  --nl-bright: #46d3ec;
+  --nl-soft: #8dddf0;
+  --nl-fill: #0ec0e0;
+  --nl-fill-soft: #8dddf0;
+  --nl-glass-highlight: rgba(255, 255, 255, 0.18);
+  --nl-danger-text: #ff8b8b;
+  --nl-success-text: #5be397;
+  --nl-warn-text: #ff9e57;
+  --nl-gold: #f3c35b;
+  --nl-error-bg: rgba(147, 0, 10, 0.3);
 
   --nl-sched: #64748b;
   --nl-warn: #e2701a;
@@ -28,6 +40,33 @@
   --nl-late: #d93636;
 
   color-scheme: dark;
+}
+
+/* Light theme: light content surfaces with the brand chrome kept dark. */
+:root[data-theme="light"] {
+  --nl-bg: #f4fafd;
+  --nl-low: #ffffff;
+  --nl-surface: #ffffff;
+  --nl-surface-muted: #eaf2f6;
+  --nl-surface-high: #dcebf2;
+  --nl-border: #d5e5ec;
+  --nl-outline: #b9d3de;
+  --nl-ink: #12222a;
+  --nl-muted: #52666e;
+  --nl-subtle: #6b818b;
+  --nl-primary: #0a7a92;
+  --nl-bright: #086a80;
+  --nl-soft: #086a80;
+  --nl-fill: #0ec0e0;
+  --nl-fill-soft: #8dddf0;
+  --nl-glass-highlight: rgba(255, 255, 255, 0.9);
+  --nl-danger-text: #b3261e;
+  --nl-success-text: #147a43;
+  --nl-warn-text: #a9540f;
+  --nl-gold: #8a5f00;
+  --nl-error-bg: rgba(217, 54, 54, 0.1);
+
+  color-scheme: light;
 }
 
 * {
@@ -863,4 +902,148 @@ h2,
     overflow: visible;
     vertical-align: -0.125em;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Light theme overrides for the shared surfaces                       */
+/* ------------------------------------------------------------------ */
+
+:root[data-theme="light"] .nl-app-bg {
+  background: linear-gradient(180deg, #f4fafd 0%, #eef6fa 58%, #e6f1f6 100%);
+}
+
+:root[data-theme="light"] .nl-atmosphere {
+  background: linear-gradient(
+    180deg,
+    rgba(14, 192, 224, 0.12) 0%,
+    rgba(141, 221, 240, 0.08) 55%,
+    transparent 100%
+  );
+  opacity: 0.8;
+}
+
+:root[data-theme="light"] .nl-glass-hero {
+  background: linear-gradient(135deg, #ffffff 0%, #f2f9fc 55%, #e3f4f9 100%);
+  border-color: rgba(14, 192, 224, 0.35);
+  box-shadow:
+    0 16px 38px rgba(18, 41, 52, 0.1),
+    inset 0 1px 0 #ffffff;
+}
+
+:root[data-theme="light"] .nl-glass-card {
+  background: linear-gradient(135deg, #ffffff 0%, #fbfdfe 55%, #f1f8fb 100%);
+  border-color: #dbe8ee;
+  box-shadow:
+    0 12px 30px rgba(18, 41, 52, 0.08),
+    inset 0 1px 0 #ffffff;
+}
+
+:root[data-theme="light"] .nl-card {
+  background: #ffffff;
+  border-color: #dbe8ee;
+  box-shadow:
+    0 4px 14px rgba(18, 41, 52, 0.06),
+    inset 0 1px 0 #ffffff;
+}
+
+:root[data-theme="light"] .nl-card-flat {
+  background: #f2f8fb;
+  border-color: #e0ecf1;
+}
+
+:root[data-theme="light"] .nl-kpi-tile {
+  background: rgba(234, 242, 246, 0.8);
+}
+
+:root[data-theme="light"] .nl-input {
+  background: #ffffff;
+  border-color: #d5e5ec;
+  color: #12222a;
+}
+
+:root[data-theme="light"] .nl-input::placeholder {
+  color: #8aa0aa;
+}
+
+:root[data-theme="light"] .nl-seg {
+  background: rgba(234, 242, 246, 0.9);
+  border-color: #dbe8ee;
+}
+
+:root[data-theme="light"] .nl-seg-btn {
+  color: #52666e;
+}
+
+:root[data-theme="light"] .nl-chip {
+  background: #ffffff;
+  border-color: #dbe8ee;
+  color: #52666e;
+}
+
+:root[data-theme="light"] .nl-chip[aria-pressed="true"],
+:root[data-theme="light"] .nl-seg-btn[aria-pressed="true"] {
+  background: linear-gradient(90deg, #8dddf0 0%, #0ec0e0 100%);
+  border-color: transparent;
+  color: #031e29;
+}
+
+:root[data-theme="light"] .nl-btn-soft {
+  background: rgba(14, 192, 224, 0.14);
+  color: #086a80;
+  border-color: rgba(14, 192, 224, 0.4);
+}
+
+:root[data-theme="light"] .nl-back-pill {
+  background: #ffffff;
+  border-color: #dbe8ee;
+  color: #086a80;
+}
+
+:root[data-theme="light"] .nl-divide > * + * {
+  border-top-color: #e0ecf1;
+}
+
+:root[data-theme="light"] .nl-subpage-header {
+  background: rgba(244, 250, 253, 0.88);
+  border-bottom-color: #dbe8ee;
+}
+
+/* The login is a brand screen and stays dark in both themes: its logo is
+   light on purpose. Restore the dark tokens inside it. */
+:root[data-theme="light"] .nl-login-screen {
+  --nl-bg: #031e29;
+  --nl-surface: #06212c;
+  --nl-surface-muted: #0a2e3c;
+  --nl-surface-high: #113f52;
+  --nl-border: #12495e;
+  --nl-outline: #1d6480;
+  --nl-ink: #f4fafd;
+  --nl-muted: #9bb8c4;
+  --nl-subtle: #b3c8d1;
+  --nl-primary: #0ec0e0;
+  --nl-bright: #46d3ec;
+  --nl-soft: #8dddf0;
+}
+
+:root[data-theme="light"] .nl-login-screen .nl-glass-card {
+  background: linear-gradient(
+    135deg,
+    rgba(17, 63, 82, 0.75) 0%,
+    rgba(10, 46, 60, 0.65) 55%,
+    rgba(8, 41, 54, 0.8) 100%
+  );
+  border-color: rgba(29, 100, 128, 0.45);
+  box-shadow:
+    0 20px 48px rgba(0, 12, 18, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme="light"] .nl-login-screen .nl-input {
+  background: rgba(3, 30, 41, 0.7);
+  border-color: rgba(29, 100, 128, 0.5);
+  color: #f4fafd;
+}
+
+:root[data-theme="light"] .nl-login-screen .nl-input::placeholder {
+  color: rgba(155, 184, 196, 0.7);
 }

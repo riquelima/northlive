@@ -235,7 +235,7 @@ export function AgendaView({
       <GlassHero>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="nl-label uppercase tracking-wider text-[#8dddf0]">
+            <p className="nl-label uppercase tracking-wider text-[var(--nl-soft)]">
               Receita prevista {isToday ? "hoje" : "no dia"}
             </p>
             <p className="nl-display tabular-nums mt-1 text-[var(--nl-ink)]">
@@ -245,11 +245,11 @@ export function AgendaView({
               })}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec] nl-label tabular-nums">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--nl-fill)]/20 border border-[var(--nl-primary)]/40 text-[var(--nl-bright)] nl-label tabular-nums">
             {activeCount} ativas
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#12495e]/60">
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--nl-border)]/60">
           <HeroStat label="Limpando" value={statusCounts.clean} tone="primary" />
           <HeroStat label="A caminho" value={statusCounts.otw} />
           <HeroStat label="Agendadas" value={statusCounts.sched} />
@@ -261,7 +261,7 @@ export function AgendaView({
         <span className="sr-only">Buscar na agenda</span>
         <div className="relative flex items-center">
           <Search
-            className="w-[18px] h-[18px] text-[#8dddf0] absolute left-3.5 pointer-events-none"
+            className="w-[18px] h-[18px] text-[var(--nl-soft)] absolute left-3.5 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -353,7 +353,7 @@ export function AgendaView({
                   <header className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex flex-col gap-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="nl-mono text-[#8dddf0] tabular-nums">
+                        <span className="nl-mono text-[var(--nl-soft)] tabular-nums">
                           {clockLabel(o.st)}
                         </span>
                         <SolidChip hex={meta.hex}>
@@ -371,7 +371,7 @@ export function AgendaView({
                       </h2>
                     </div>
                     {o.to ? (
-                      <span className="nl-headline text-[#46d3ec] tabular-nums whitespace-nowrap">
+                      <span className="nl-headline text-[var(--nl-bright)] tabular-nums whitespace-nowrap">
                         {o.to}
                       </span>
                     ) : null}
@@ -389,7 +389,7 @@ export function AgendaView({
                       {o.fq ? ` · ${o.fq}` : ""}
                     </p>
                     {o.rec || o.src === "projected" || o.src === "post" ? (
-                      <span className="inline-flex w-fit items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#0ec0e0]/15 text-[#46d3ec] text-[11px] font-semibold">
+                      <span className="inline-flex w-fit items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--nl-fill)]/15 text-[var(--nl-bright)] text-[11px] font-semibold">
                         <Sparkles className="w-3 h-3 flex-none" aria-hidden="true" />
                         {o.src === "post"
                           ? "adiada"
@@ -402,13 +402,13 @@ export function AgendaView({
                 </button>
 
                 <footer className="px-4 pb-4 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#12495e]/60">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--nl-border)]/60">
                     <span className="nl-label text-[var(--nl-muted)] truncate">
                       {o.id ? `#${o.id}` : "Recorrente"}
                       {o.pm ? ` · ${o.pm}` : ""}
                     </span>
                     {pay ? (
-                      <span className="nl-label text-[#5be397] whitespace-nowrap">
+                      <span className="nl-label text-[var(--nl-success-text)] whitespace-nowrap">
                         Pago
                       </span>
                     ) : null}
@@ -431,7 +431,7 @@ export function AgendaView({
                           className={`min-h-[40px] rounded-full border nl-label nl-press inline-flex items-center justify-center gap-1.5 ${
                             active
                               ? opt.active
-                              : "border-[#0ec0e0]/35 bg-[#0ec0e0]/10 text-[#8dddf0]"
+                              : "border-[var(--nl-primary)]/35 bg-[var(--nl-fill)]/10 text-[var(--nl-soft)]"
                           }`}
                         >
                           <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -466,12 +466,12 @@ export function AgendaView({
                           </p>
                         ) : null}
                         {s.noOtw ? (
-                          <p className="text-[#ff8b8b] font-medium mt-1">
+                          <p className="text-[var(--nl-danger-text)] font-medium mt-1">
                             Booking Koala avisou às {fmtTs(s.noOtw)}: ninguém marcou On the way.
                           </p>
                         ) : null}
                         {s.noIn ? (
-                          <p className="text-[#ff8b8b] font-medium mt-0.5">
+                          <p className="text-[var(--nl-danger-text)] font-medium mt-0.5">
                             Booking Koala avisou às {fmtTs(s.noIn)}: ninguém fez clock in.
                           </p>
                         ) : null}
@@ -507,7 +507,7 @@ export function AgendaView({
                           Cliente & Pagamento
                         </h3>
                         {pay ? (
-                          <p className="text-[#5be397] font-semibold">
+                          <p className="text-[var(--nl-success-text)] font-semibold">
                             Pagou{" "}
                             {pay.p
                               .map(
@@ -522,7 +522,7 @@ export function AgendaView({
                             {pay.ok ? "" : " · nome parecido, confira"}
                           </p>
                         ) : (
-                          <p className="text-[#ff9e57] font-medium">
+                          <p className="text-[var(--nl-warn-text)] font-medium">
                             Sem pagamento registrado
                           </p>
                         )}
@@ -604,7 +604,7 @@ export function AgendaView({
                               href={`tel:${o.ph.replace(/[^+\d]/g, "")}`}
                               className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium"
                             >
-                              <Phone className="w-4 h-4 text-[#46d3ec]" aria-hidden="true" />
+                              <Phone className="w-4 h-4 text-[var(--nl-bright)]" aria-hidden="true" />
                               {o.ph}
                             </a>
                           ) : null}
@@ -615,7 +615,7 @@ export function AgendaView({
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium"
                             >
-                              <MapPin className="w-4 h-4 text-[#46d3ec]" aria-hidden="true" />
+                              <MapPin className="w-4 h-4 text-[var(--nl-bright)]" aria-hidden="true" />
                               <span className="truncate max-w-[230px]">{o.ad}</span>
                             </a>
                           ) : null}
@@ -628,7 +628,7 @@ export function AgendaView({
                                 href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(o.id)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-semibold text-[#46d3ec]"
+                                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-semibold text-[var(--nl-bright)]"
                               >
                                 <ExternalLink className="w-4 h-4" aria-hidden="true" />
                                 Abrir no Booking Koala
@@ -652,7 +652,7 @@ export function AgendaView({
                                   setBusyKey(null);
                                 }
                               }}
-                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium text-[#ff8b8b] nl-press"
+                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] text-sm font-medium text-[var(--nl-danger-text)] nl-press"
                             >
                               <EyeOff className="w-4 h-4" aria-hidden="true" />
                               Tirar da agenda

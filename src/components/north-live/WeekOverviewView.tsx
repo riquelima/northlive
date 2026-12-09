@@ -142,7 +142,7 @@ export function WeekOverviewView({
       {/* Weekly overview */}
       <GlassHero className="flex-row items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="nl-label uppercase tracking-wider text-[#8dddf0]">
+          <p className="nl-label uppercase tracking-wider text-[var(--nl-soft)]">
             Volume da semana
           </p>
           <p className="nl-display tabular-nums mt-1 text-[var(--nl-ink)]">
@@ -150,7 +150,7 @@ export function WeekOverviewView({
           </p>
         </div>
         <div className="text-right flex-none">
-          <p className="nl-title text-[#46d3ec] tabular-nums">
+          <p className="nl-title text-[var(--nl-bright)] tabular-nums">
             {weekTotalJobs} serviços
           </p>
           <p className="nl-body-sm text-[var(--nl-muted)]">
@@ -163,7 +163,7 @@ export function WeekOverviewView({
       <div
         ref={stripRef}
         style={{ touchAction: "pan-x pan-y" }}
-        className="nl-no-scrollbar flex gap-1.5 p-1.5 rounded-[22px] bg-[#0a2e3c]/70 border border-[#1d6480]/40 overflow-x-auto overscroll-x-contain"
+        className="nl-no-scrollbar flex gap-1.5 p-1.5 rounded-[22px] bg-[var(--nl-surface-muted)]/70 border border-[var(--nl-outline)]/40 overflow-x-auto overscroll-x-contain"
         role="group"
         aria-label="Dias da semana"
       >
@@ -181,7 +181,7 @@ export function WeekOverviewView({
               onClick={() => pickDay(dayKey)}
               className={`flex-1 min-w-[52px] min-h-[52px] flex flex-col items-center justify-center rounded-[14px] nl-press ${
                 active
-                  ? "bg-gradient-to-b from-[#8dddf0] to-[#0ec0e0] text-[#031e29] shadow-sm"
+                  ? "bg-gradient-to-b from-[var(--nl-fill-soft)] to-[var(--nl-fill)] text-[var(--nl-ink)] shadow-sm"
                   : "text-[var(--nl-ink)]"
               }`}
             >
@@ -192,7 +192,7 @@ export function WeekOverviewView({
               {summary && summary.rows.length > 0 ? (
                 <span
                   className={`w-1 h-1 rounded-full ${
-                    active ? "bg-[#031e29]/70" : "bg-[#46d3ec]"
+                    active ? "bg-[var(--nl-bg)]/70" : "bg-[var(--nl-bright)]"
                   }`}
                 />
               ) : (
@@ -226,22 +226,22 @@ export function WeekOverviewView({
                   </p>
                 </div>
                 {isAdmin && dayRev > 0 ? (
-                  <span className="nl-title text-[#46d3ec] tabular-nums whitespace-nowrap">
+                  <span className="nl-title text-[var(--nl-bright)] tabular-nums whitespace-nowrap">
                     {formatUsd(dayRev)}
                   </span>
                 ) : (
-                  <span className="nl-label px-2 py-0.5 rounded-full bg-[#0ec0e0]/15 text-[#46d3ec] tabular-nums">
+                  <span className="nl-label px-2 py-0.5 rounded-full bg-[var(--nl-fill)]/15 text-[var(--nl-bright)] tabular-nums">
                     {rows.length}
                   </span>
                 )}
               </div>
 
               {rows.length === 0 ? (
-                <p className="nl-body-sm text-[var(--nl-muted)] pt-2 border-t border-[#12495e]/60">
+                <p className="nl-body-sm text-[var(--nl-muted)] pt-2 border-t border-[var(--nl-border)]/60">
                   Sem limpezas registradas para este dia.
                 </p>
               ) : (
-                <div className="flex flex-col gap-1.5 pt-2 border-t border-[#12495e]/60">
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--nl-border)]/60">
                   {rows.map(({ o, s }) => {
                     const cleaners =
                       s.ps.length > 0
@@ -264,7 +264,7 @@ export function WeekOverviewView({
                           {o.cu || `Booking #${o.id}`}
                           {o.rec ? (
                             <Sparkles
-                              className="inline w-3 h-3 ml-1 text-[#0ec0e0]"
+                              className="inline w-3 h-3 ml-1 text-[var(--nl-primary)]"
                               aria-label="Recorrente"
                             />
                           ) : null}
@@ -274,7 +274,7 @@ export function WeekOverviewView({
                             Sem cleaner
                           </span>
                         ) : (
-                          <span className="nl-label text-[#8dddf0] min-w-0 truncate max-w-[45%] text-right">
+                          <span className="nl-label text-[var(--nl-soft)] min-w-0 truncate max-w-[45%] text-right">
                             {cleaners.join(", ")}
                           </span>
                         )}
@@ -284,7 +284,7 @@ export function WeekOverviewView({
                   <button
                     type="button"
                     onClick={() => onSelectDay(dayKey)}
-                    className="min-h-[40px] mt-1 rounded-full bg-[#0ec0e0]/15 border border-[#0ec0e0]/40 text-[#8dddf0] nl-label nl-press"
+                    className="min-h-[40px] mt-1 rounded-full bg-[var(--nl-fill)]/15 border border-[var(--nl-primary)]/40 text-[var(--nl-soft)] nl-label nl-press"
                   >
                     Abrir na Agenda
                   </button>

@@ -47,7 +47,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
   }
 
   return (
-    <div className="h-[100dvh] w-full overflow-y-auto overscroll-y-contain nl-scroll-region relative overflow-x-hidden bg-gradient-to-b from-[#031e29] via-[#06212c] to-[#0a2e3c] text-[var(--nl-ink)] px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col justify-between">
+    <div className="nl-login-screen h-[100dvh] w-full overflow-y-auto overscroll-y-contain nl-scroll-region relative overflow-x-hidden bg-gradient-to-b from-[#031e29] via-[#06212c] to-[#0a2e3c] text-[var(--nl-ink)] px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col justify-between">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-gradient-to-b from-[#0ec0e0]/25 via-[#004e5c]/20 to-transparent blur-3xl"

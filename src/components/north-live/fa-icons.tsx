@@ -37,6 +37,7 @@ import {
   faMagnifyingGlass,
   faMobileScreenButton,
   faMoneyBillWave,
+  faMoon,
   faPaperPlane,
   faPhone,
   faPlus,
@@ -44,6 +45,7 @@ import {
   faRotateLeft,
   faSquarePlus,
   faStar,
+  faSun,
   faTrashCan,
   faTriangleExclamation,
   faTrophy,
@@ -110,6 +112,8 @@ export const Trophy = make(faTrophy);
 export const Users = make(faUsers);
 export const Wallet = make(faWallet);
 export const X = make(faXmark);
+export const Sun = make(faSun);
+export const Moon = make(faMoon);
 
 /* Extra glyphs introduced with the redesign. */
 export const CircleCheck = make(faCircleCheck);

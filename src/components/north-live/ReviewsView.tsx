@@ -112,7 +112,7 @@ export function ReviewsView({ alerts, nowMs }: ReviewsViewProps) {
                     href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(rev.id)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 min-h-[44px] text-[#46d3ec]"
+                    className="inline-flex items-center gap-1 min-h-[44px] text-[var(--nl-bright)]"
                   >
                     <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                     Ver e-mail
@@ -122,7 +122,7 @@ export function ReviewsView({ alerts, nowMs }: ReviewsViewProps) {
                       href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(rev.b)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 min-h-[44px] text-[#46d3ec]"
+                      className="inline-flex items-center gap-1 min-h-[44px] text-[var(--nl-bright)]"
                     >
                       <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                       Booking #{rev.b}

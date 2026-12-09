@@ -229,7 +229,7 @@ function SwipeableAlertCard({
                 href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(item.id)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 min-h-[44px] nl-label text-[#46d3ec]"
+                className="inline-flex items-center gap-1 min-h-[44px] nl-label text-[var(--nl-bright)]"
               >
                 <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                 Ver e-mail
@@ -240,7 +240,7 @@ function SwipeableAlertCard({
                 href={`https://northcleaning.bookingkoala.com/admin/booking/reschedule/1/1/${encodeURIComponent(item.b)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 min-h-[44px] nl-label text-[#46d3ec]"
+                className="inline-flex items-center gap-1 min-h-[44px] nl-label text-[var(--nl-bright)]"
               >
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 Booking #{item.b}
@@ -370,7 +370,7 @@ export function AlertsAndPaymentsView({
         <GlassHero>
           <div className="flex items-center justify-between gap-2">
             <h2 className="nl-headline text-[var(--nl-ink)]">Enviar Aviso / Push</h2>
-            <Megaphone className="w-5 h-5 text-[#46d3ec]" aria-hidden="true" />
+            <Megaphone className="w-5 h-5 text-[var(--nl-bright)]" aria-hidden="true" />
           </div>
           <input
             type="text"
@@ -399,7 +399,7 @@ export function AlertsAndPaymentsView({
           </div>
           {noticeFeedback ? (
             <p
-              className={`nl-body-sm ${noticeError ? "text-[#ff8b8b]" : "text-[#5be397]"}`}
+              className={`nl-body-sm ${noticeError ? "text-[var(--nl-danger-text)]" : "text-[var(--nl-success-text)]"}`}
             >
               {noticeFeedback}
             </p>
@@ -410,14 +410,14 @@ export function AlertsAndPaymentsView({
       {mode === "pag" && dailyTotals ? (
         <GlassHero>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="nl-label uppercase tracking-wider text-[#8dddf0]">
+            <span className="nl-label uppercase tracking-wider text-[var(--nl-soft)]">
               Recebido hoje
             </span>
-            <span className="nl-display text-[#46d3ec] tabular-nums">
+            <span className="nl-display text-[var(--nl-bright)] tabular-nums">
               {formatUsd(dailyTotals.total)}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#12495e]/60 text-center">
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--nl-border)]/60 text-center">
             <div className="nl-kpi-tile">
               <span className="nl-label text-[var(--nl-muted)]">Square</span>
               <span className="block nl-title tabular-nums mt-0.5">

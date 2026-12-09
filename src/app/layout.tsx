@@ -71,6 +71,12 @@ export default function RootLayout({
       className={`${instrumentSans.variable} ${wixMadefor.variable} ${splineMono.variable}`}
     >
       <body className="antialiased selection:bg-[#0EC0E0]/30">
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('nl_theme')==='light'){document.documentElement.dataset.theme='light'}}catch(e){}",
+          }}
+        />
         <IosViewportLock />
         {children}
       </body>

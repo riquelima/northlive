@@ -55,7 +55,7 @@ export function QualityHubView({
 
       <GlassHero className="flex-row items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="nl-label uppercase tracking-wider text-[#8dddf0]">
+          <p className="nl-label uppercase tracking-wider text-[var(--nl-soft)]">
             Média geral · 35 dias
           </p>
           <p className="nl-display tabular-nums mt-1 text-[var(--nl-ink)]">
@@ -63,7 +63,7 @@ export function QualityHubView({
           </p>
         </div>
         <div className="text-right flex-none">
-          <p className="nl-title text-[#46d3ec] tabular-nums">
+          <p className="nl-title text-[var(--nl-bright)] tabular-nums">
             {ratingCountLabel(ratedCount)}
           </p>
           <p className="nl-body-sm text-[var(--nl-muted)]">
@@ -87,7 +87,7 @@ export function QualityHubView({
         <div className="flex flex-col gap-2.5">
           {!ranking.length ? (
             <div className="nl-card p-8 text-center">
-              <Award className="w-7 h-7 text-[#0ec0e0] mx-auto mb-2" />
+              <Award className="w-7 h-7 text-[var(--nl-primary)] mx-auto mb-2" />
               <p className="nl-body-sm text-[var(--nl-muted)]">
                 Ainda não há eventos suficientes para gerar o ranking.
               </p>
@@ -121,7 +121,7 @@ export function QualityHubView({
                     className={`px-3 py-1 rounded-full nl-label tabular-nums whitespace-nowrap ${
                       highRating
                         ? "bg-[#1f9d5a] text-[#232323]"
-                        : "bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec]"
+                        : "bg-[var(--nl-fill)]/20 border border-[var(--nl-primary)]/40 text-[var(--nl-bright)]"
                     }`}
                   >
                     {row.avgRating != null

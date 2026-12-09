@@ -104,7 +104,7 @@ export function TeamsView({
 
   return (
     <div className="flex flex-col gap-4 nl-screen-enter">
-      <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header nl-subpage-header flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
@@ -132,7 +132,7 @@ export function TeamsView({
 
       <GlassHero className="flex-row items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="nl-label uppercase tracking-wider text-[#8dddf0]">
+          <p className="nl-label uppercase tracking-wider text-[var(--nl-soft)]">
             Cleaners ativas
           </p>
           <p className="nl-headline text-[var(--nl-ink)] tabular-nums mt-1">
@@ -142,7 +142,7 @@ export function TeamsView({
             Defina a equipe de cada cleaner e revise as rotas da semana.
           </p>
         </div>
-        <Users className="w-7 h-7 text-[#46d3ec] flex-none" aria-hidden="true" />
+        <Users className="w-7 h-7 text-[var(--nl-bright)] flex-none" aria-hidden="true" />
       </GlassHero>
 
       <div className="nl-chip-row" role="group" aria-label="Filtrar por equipe">
@@ -194,15 +194,15 @@ export function TeamsView({
                   <span
                     className={`px-3 py-1 rounded-full nl-label whitespace-nowrap ${
                       teamLabel
-                        ? "bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec]"
-                        : "bg-[#12495e] border border-[#1d6480]/60 text-[#e1f4ff]"
+                        ? "bg-[var(--nl-fill)]/20 border border-[var(--nl-primary)]/40 text-[var(--nl-bright)]"
+                        : "bg-[var(--nl-surface-high)] border border-[var(--nl-outline)]/60 text-[var(--nl-subtle)]"
                     }`}
                   >
                     {teamLabel || "Sem equipe"}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-6 gap-1.5 pt-2 border-t border-[#12495e]/60 text-center">
+                <div className="grid grid-cols-6 gap-1.5 pt-2 border-t border-[var(--nl-border)]/60 text-center">
                   {WEEK_LABELS.map((label, idx) => {
                     const count = counts[idx] || 0;
                     return (
@@ -211,8 +211,8 @@ export function TeamsView({
                         aria-label={`${label}: ${count} ${count === 1 ? "casa" : "casas"}`}
                         className={`py-1 rounded-[8px] nl-label tabular-nums ${
                           count > 0
-                            ? "bg-[#0ec0e0]/25 text-[#8dddf0]"
-                            : "bg-[#031e29]/50 text-[var(--nl-muted)]"
+                            ? "bg-[var(--nl-fill)]/25 text-[var(--nl-soft)]"
+                            : "bg-[var(--nl-bg)]/50 text-[var(--nl-muted)]"
                         }`}
                       >
                         {label}
@@ -254,7 +254,7 @@ export function TeamsView({
       {statusMsg ? (
         <p
           className={`nl-body-sm text-center font-semibold ${
-            statusMsg.startsWith("Erro") ? "text-[#ff8b8b]" : "text-[#5be397]"
+            statusMsg.startsWith("Erro") ? "text-[var(--nl-danger-text)]" : "text-[var(--nl-success-text)]"
           }`}
         >
           {statusMsg}

@@ -18,6 +18,7 @@ import type { PushClientCapabilities } from "@/lib/client/push-client";
 import { formatTime, relativeWhen } from "@/lib/north-live/time";
 import type { ManagedUserPublic, RecurringRule } from "@/lib/north-live/types";
 import { GoogleLogoIcon } from "./BrandLogo";
+import { Moon, Sun } from "./fa-icons";
 import { GlassHero, ScreenTitle } from "./MobileUI";
 
 interface SettingsViewProps {
@@ -79,6 +80,7 @@ export function SettingsView({
   const [newWd, setNewWd] = useState(1);
   const [newTime, setNewTime] = useState("09:00");
   const [pwaHintDismissed, setPwaHintDismissed] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   const [managedUsers, setManagedUsers] = useState<ManagedUserPublic[]>([]);
   const [usersBusy, setUsersBusy] = useState(false);
@@ -95,7 +97,22 @@ export function SettingsView({
     } catch {
       // Ignore storage restrictions.
     }
+    setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
   }, []);
+
+  function applyTheme(next: "dark" | "light") {
+    setTheme(next);
+    if (next === "light") {
+      document.documentElement.dataset.theme = "light";
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    try {
+      window.localStorage.setItem("nl_theme", next);
+    } catch {
+      // Ignore storage restrictions.
+    }
+  }
 
   useEffect(() => {
     if (view === "users" && isAdmin) {
@@ -219,7 +236,7 @@ export function SettingsView({
   if (view === "users") {
     return (
       <div className="flex flex-col gap-4 nl-screen-enter">
-        <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header nl-subpage-header flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setView("main")}
@@ -238,7 +255,7 @@ export function SettingsView({
         <GlassHero>
           <div className="flex items-center justify-between gap-2">
             <h2 className="nl-headline text-[var(--nl-ink)]">Novo acesso</h2>
-            <Users className="w-5 h-5 text-[#46d3ec]" aria-hidden="true" />
+            <Users className="w-5 h-5 text-[var(--nl-bright)]" aria-hidden="true" />
           </div>
 
           <form onSubmit={handleCreateUser} className="flex flex-col gap-3">
@@ -303,7 +320,7 @@ export function SettingsView({
           {usersFeedback ? (
             <p
               className={`nl-body-sm font-semibold ${
-                usersFeedbackError ? "text-[#ff8b8b]" : "text-[#5be397]"
+                usersFeedbackError ? "text-[var(--nl-danger-text)]" : "text-[var(--nl-success-text)]"
               }`}
             >
               {usersFeedback}
@@ -319,9 +336,9 @@ export function SettingsView({
             <div className="nl-row flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="nl-title break-words">{userEmail}</p>
-                <p className="nl-body-sm text-[#8dddf0]">Administrador · Acesso total</p>
+                <p className="nl-body-sm text-[var(--nl-soft)]">Administrador · Acesso total</p>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec] nl-label">
+              <span className="px-2.5 py-0.5 rounded-full bg-[var(--nl-fill)]/20 border border-[var(--nl-primary)]/40 text-[var(--nl-bright)] nl-label">
                 Admin
               </span>
             </div>
@@ -351,7 +368,7 @@ export function SettingsView({
 
   return (
     <div className="flex flex-col gap-4 nl-screen-enter">
-      <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header nl-subpage-header flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
@@ -394,7 +411,7 @@ export function SettingsView({
 
           <a
             href="/api/auth/google"
-            className="w-full min-h-[48px] rounded-full bg-white text-[#0a2e3c] font-bold text-sm flex items-center justify-center gap-2.5 shadow-md nl-press"
+            className="w-full min-h-[48px] rounded-full bg-white text-[var(--nl-ink)] font-bold text-sm flex items-center justify-center gap-2.5 shadow-md nl-press"
           >
             <GoogleLogoIcon className="w-5 h-5" />
             {gmailConnected ? "Reconectar Google" : "Conectar Gmail"}
@@ -437,7 +454,7 @@ export function SettingsView({
                     setBusy(false);
                   }
                 }}
-                className="min-h-[44px] rounded-full bg-[#d93636]/15 border border-[#d93636]/35 text-[#ff8b8b] nl-label nl-press disabled:opacity-60"
+                className="min-h-[44px] rounded-full bg-[#d93636]/15 border border-[#d93636]/35 text-[var(--nl-danger-text)] nl-label nl-press disabled:opacity-60"
               >
                 Desconectar
               </button>
@@ -451,7 +468,7 @@ export function SettingsView({
               <h2 className="nl-headline text-[var(--nl-ink)]">Conta da Equipe</h2>
               <p className="nl-body-sm text-[var(--nl-muted)] break-words">{userEmail}</p>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec] nl-label">
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--nl-fill)]/20 border border-[var(--nl-primary)]/40 text-[var(--nl-bright)] nl-label">
               Equipe
             </span>
           </div>
@@ -464,6 +481,41 @@ export function SettingsView({
 
       {/* Grouped rows */}
       <section className="nl-card nl-divide overflow-hidden">
+        <div className="nl-row flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="nl-title">Tema do aplicativo</h3>
+            <p className="nl-body-sm text-[var(--nl-muted)]">
+              {theme === "light" ? "Modo claro" : "Modo escuro"}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={theme === "light"}
+            aria-label="Alternar modo claro"
+            onClick={() => applyTheme(theme === "light" ? "dark" : "light")}
+            className={`relative w-[64px] h-10 flex-none rounded-full border nl-press transition-colors duration-200 ${
+              theme === "light"
+                ? "bg-[#0ec0e0]/35 border-[#0ec0e0]/55"
+                : "bg-[#031e29]/70 border-[#1d6480]/60"
+            }`}
+          >
+            <span
+              className={`absolute top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-200 ${
+                theme === "light"
+                  ? "translate-x-[28px] bg-[#0ec0e0] text-[#031e29]"
+                  : "translate-x-1 bg-[#113f52] text-[#8dddf0]"
+              }`}
+            >
+              {theme === "light" ? (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </span>
+          </button>
+        </div>
+
         {isAdmin ? (
           <button
             type="button"
@@ -476,7 +528,7 @@ export function SettingsView({
                 Defina a equipe de cada cleaner
               </span>
             </span>
-            <ChevronRight className="w-5 h-5 text-[#8dddf0] flex-none" aria-hidden="true" />
+            <ChevronRight className="w-5 h-5 text-[var(--nl-soft)] flex-none" aria-hidden="true" />
           </button>
         ) : null}
 
@@ -493,7 +545,7 @@ export function SettingsView({
                 ? "bg-[#1f9d5a] text-[#232323]"
                 : pushCaps.permission === "denied"
                   ? "bg-[#d93636] text-white"
-                  : "bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec]"
+                  : "bg-[var(--nl-fill)]/20 border border-[var(--nl-primary)]/40 text-[var(--nl-bright)]"
             }`}
           >
             {pushCaps.permission === "granted"
@@ -518,7 +570,7 @@ export function SettingsView({
                 {userEmail} (Admin)
               </span>
             </span>
-            <ChevronRight className="w-5 h-5 text-[#8dddf0] flex-none" aria-hidden="true" />
+            <ChevronRight className="w-5 h-5 text-[var(--nl-soft)] flex-none" aria-hidden="true" />
           </button>
         ) : null}
       </section>
@@ -527,7 +579,7 @@ export function SettingsView({
       <section className="nl-card p-4 flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BellRing className="w-4 h-4 text-[#46d3ec]" aria-hidden="true" />
+            <BellRing className="w-4 h-4 text-[var(--nl-bright)]" aria-hidden="true" />
             <h3 className="nl-title">Push neste aparelho</h3>
           </div>
         </div>
@@ -617,7 +669,7 @@ export function SettingsView({
             {recurring.map((rule) => (
               <div
                 key={rule.id}
-                className="flex items-center justify-between gap-2 rounded-[14px] bg-[#031e29]/45 border border-[var(--nl-border)] px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-[14px] bg-[var(--nl-bg)]/45 border border-[var(--nl-border)] px-3 py-2"
               >
                 <div className="min-w-0">
                   <b className="nl-body-sm block break-words">{rule.cu}</b>
@@ -637,7 +689,7 @@ export function SettingsView({
                       setBusy(false);
                     }
                   }}
-                  className="w-11 h-11 rounded-full flex items-center justify-center text-[#ff8b8b] hover:bg-[#d93636]/10"
+                  className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--nl-danger-text)] hover:bg-[#d93636]/10"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -675,7 +727,7 @@ export function SettingsView({
                 type="button"
                 disabled={busy || !newCustomer.trim()}
                 onClick={() => void handleAddRecurring()}
-                className="col-span-2 w-full min-h-[44px] rounded-full bg-[#0ec0e0]/15 border border-[#0ec0e0]/40 text-[#8dddf0] nl-label inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                className="col-span-2 w-full min-h-[44px] rounded-full bg-[var(--nl-fill)]/15 border border-[var(--nl-primary)]/40 text-[var(--nl-soft)] nl-label inline-flex items-center justify-center gap-1 disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />
                 Adicionar recorrente
@@ -696,7 +748,7 @@ export function SettingsView({
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-          <Smartphone className="w-5 h-5 text-[#46d3ec] flex-none mt-0.5" aria-hidden="true" />
+          <Smartphone className="w-5 h-5 text-[var(--nl-bright)] flex-none mt-0.5" aria-hidden="true" />
           <div className="nl-body-sm text-[var(--nl-muted)]">
             <b className="text-[var(--nl-ink)] block mb-0.5">Instalar no iPhone como App</b>
             No Safari, toque em <b>Compartilhar</b> e escolha{" "}
@@ -709,7 +761,7 @@ export function SettingsView({
       {feedback ? (
         <p
           className={`nl-body-sm text-center font-semibold ${
-            feedbackIsError ? "text-[#ff8b8b]" : "text-[#5be397]"
+            feedbackIsError ? "text-[var(--nl-danger-text)]" : "text-[var(--nl-success-text)]"
           }`}
         >
           {feedback}

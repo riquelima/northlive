@@ -24,7 +24,7 @@ export function ScreenTitle({
     <div className="flex items-baseline justify-between gap-3">
       <h1 className="nl-display text-[var(--nl-ink)] min-w-0 truncate">{title}</h1>
       {meta ? (
-        <span className="nl-label-lg text-[#8dddf0] tabular-nums whitespace-nowrap">
+        <span className="nl-label-lg text-[var(--nl-soft)] tabular-nums whitespace-nowrap">
           {meta}
         </span>
       ) : null}
@@ -57,7 +57,7 @@ export function HeroStat({
 }) {
   const color =
     tone === "primary"
-      ? "text-[#46d3ec]"
+      ? "text-[var(--nl-bright)]"
       : tone === "ink"
         ? "text-[var(--nl-ink)]"
         : "text-[var(--nl-ink)]";

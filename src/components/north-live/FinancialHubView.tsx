@@ -180,7 +180,7 @@ export function FinancialHubView({
   }
 
   const backToCaixa = (
-    <div className="sticky top-0 z-20 -mx-4 -mt-4 px-4 pt-4 pb-2 nl-glass-header flex items-center gap-2">
+    <div className="sticky top-0 z-20 -mx-4 -mt-4 px-4 pt-4 pb-2 nl-glass-header nl-subpage-header flex items-center gap-2">
       <button
         type="button"
         onClick={() => setView("caixa")}
@@ -201,14 +201,14 @@ export function FinancialHubView({
 
         <GlassHero>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="nl-label uppercase tracking-wider text-[#8dddf0]">
+            <span className="nl-label uppercase tracking-wider text-[var(--nl-soft)]">
               Total em risco / a receber
             </span>
-            <span className="nl-display text-[#f3c35b] tabular-nums">
+            <span className="nl-display text-[var(--nl-gold)] tabular-nums">
               {formatUsd(moneyRadar.totalAtRisk)}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#12495e]/60">
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--nl-border)]/60">
             <HeroStat label="Em aberto" value={formatUsd(moneyRadar.unpaidAmount)} />
             <HeroStat
               label="Cartão recusado"
@@ -270,7 +270,7 @@ export function FinancialHubView({
                         {b.pr?.length ? ` · ${b.pr.join(", ")}` : ""}
                       </p>
                     </div>
-                    <b className="nl-title tabular-nums flex-none text-[#46d3ec]">
+                    <b className="nl-title tabular-nums flex-none text-[var(--nl-bright)]">
                       {formatUsd(expectedAmount)}
                     </b>
                   </div>
@@ -292,7 +292,7 @@ export function FinancialHubView({
                         href={`https://wa.me/${waPhone}?text=${waText}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[40px] px-3 rounded-full bg-[#0ec0e0]/15 text-[#46d3ec] nl-label inline-flex items-center gap-1.5"
+                        className="min-h-[40px] px-3 rounded-full bg-[var(--nl-fill)]/15 text-[var(--nl-bright)] nl-label inline-flex items-center gap-1.5"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         Cobrar
@@ -348,19 +348,19 @@ export function FinancialHubView({
               <span className="nl-label text-[var(--nl-muted)]">
                 Folha ({commissionPct}%)
               </span>
-              <b className="block nl-title tabular-nums mt-0.5 text-[#46d3ec]">
+              <b className="block nl-title tabular-nums mt-0.5 text-[var(--nl-bright)]">
                 {formatUsd(payroll.totalPayout)}
               </b>
             </div>
             <div className="nl-kpi-tile">
               <span className="nl-label text-[var(--nl-muted)]">Saldo North</span>
-              <b className="block nl-title tabular-nums mt-0.5 text-[#5be397]">
+              <b className="block nl-title tabular-nums mt-0.5 text-[var(--nl-success-text)]">
                 {formatUsd(payroll.totalGross - payroll.totalPayout)}
               </b>
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 pt-2 border-t border-[#12495e]/60">
+          <div className="flex flex-col gap-2 pt-2 border-t border-[var(--nl-border)]/60">
             <span className="nl-body-sm text-[var(--nl-muted)] font-medium">
               Percentual de repasse às cleaners:
             </span>
@@ -372,8 +372,8 @@ export function FinancialHubView({
                   onClick={() => void onUpdateCommission(pct)}
                   className={`min-h-[40px] min-w-0 px-1 rounded-full nl-label nl-press ${
                     commissionPct === pct
-                      ? "bg-[#0ec0e0] text-[#031e29]"
-                      : "bg-white/10 text-white"
+                      ? "bg-[var(--nl-fill)] text-[var(--nl-ink)]"
+                      : "bg-[var(--nl-surface-muted)] text-[var(--nl-ink)]"
                   }`}
                 >
                   {pct}%
@@ -392,7 +392,7 @@ export function FinancialHubView({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#46d3ec]" aria-hidden="true" />
+                    <Users className="w-3.5 h-3.5 text-[var(--nl-bright)]" aria-hidden="true" />
                     <h2 className="nl-title break-words">
                       {row.teamLabel !== row.cleaner
                         ? `${row.teamLabel} (${row.cleaner})`
@@ -407,7 +407,7 @@ export function FinancialHubView({
                   </p>
                 </div>
                 <div className="text-right flex-none">
-                  <b className="block nl-title tabular-nums text-[#46d3ec]">
+                  <b className="block nl-title tabular-nums text-[var(--nl-bright)]">
                     {formatUsd(row.payoutAmount)}
                   </b>
                   <span className="block nl-label text-[var(--nl-muted)] tabular-nums">
@@ -432,18 +432,18 @@ export function FinancialHubView({
       <GlassHero>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="nl-label uppercase tracking-wider text-[#8dddf0]">
+            <p className="nl-label uppercase tracking-wider text-[var(--nl-soft)]">
               Total faturado
             </p>
             <p className="nl-display tabular-nums mt-1 text-[var(--nl-ink)]">
               {formatUsd(payroll.totalGross)}
             </p>
           </div>
-          <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#0ec0e0]/20 border border-[#0ec0e0]/40 text-[#46d3ec] nl-label whitespace-nowrap">
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--nl-fill)]/20 border border-[var(--nl-primary)]/40 text-[var(--nl-bright)] nl-label whitespace-nowrap">
             Zelle / Venmo / CC
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#12495e]/60">
+        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--nl-border)]/60">
           <HeroStat
             label="A confirmar"
             value={formatUsd(moneyRadar.unpaidAmount)}
@@ -498,7 +498,7 @@ export function FinancialHubView({
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-none">
-                  <span className="nl-headline text-[#46d3ec] tabular-nums">
+                  <span className="nl-headline text-[var(--nl-bright)] tabular-nums">
                     {b.to || formatUsd(amount)}
                   </span>
                   {pay ? (
@@ -510,7 +510,7 @@ export function FinancialHubView({
                       type="button"
                       disabled={busyKey === b.k}
                       onClick={() => void quickMarkPaid(b, amount)}
-                      className="px-3 py-1 rounded-full bg-[#0ec0e0]/20 text-[#8dddf0] border border-[#0ec0e0]/40 nl-label nl-press disabled:opacity-60"
+                      className="px-3 py-1 rounded-full bg-[var(--nl-fill)]/20 text-[var(--nl-soft)] border border-[var(--nl-primary)]/40 nl-label nl-press disabled:opacity-60"
                     >
                       {busyKey === b.k ? "Salvando…" : "Confirmar"}
                     </button>
@@ -529,7 +529,7 @@ export function FinancialHubView({
           className="w-full nl-row min-h-[56px] flex items-center justify-between gap-3 text-left nl-press"
         >
           <span className="min-w-0 flex items-center gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-[#f3c35b] flex-none" aria-hidden="true" />
+            <AlertTriangle className="w-4 h-4 text-[var(--nl-gold)] flex-none" aria-hidden="true" />
             <span className="min-w-0">
               <span className="nl-title block">Na mesa</span>
               <span className="nl-body-sm text-[var(--nl-muted)]">
@@ -538,10 +538,10 @@ export function FinancialHubView({
             </span>
           </span>
           <span className="flex items-center gap-1.5 flex-none">
-            <b className="nl-label text-[#f3c35b] tabular-nums">
+            <b className="nl-label text-[var(--nl-gold)] tabular-nums">
               {formatUsd(moneyRadar.totalAtRisk)}
             </b>
-            <ChevronRight className="w-4 h-4 text-[#8dddf0]" aria-hidden="true" />
+            <ChevronRight className="w-4 h-4 text-[var(--nl-soft)]" aria-hidden="true" />
           </span>
         </button>
         <button
@@ -550,7 +550,7 @@ export function FinancialHubView({
           className="w-full nl-row min-h-[56px] flex items-center justify-between gap-3 text-left nl-press"
         >
           <span className="min-w-0 flex items-center gap-2.5">
-            <Wallet className="w-4 h-4 text-[#46d3ec] flex-none" aria-hidden="true" />
+            <Wallet className="w-4 h-4 text-[var(--nl-bright)] flex-none" aria-hidden="true" />
             <span className="min-w-0">
               <span className="nl-title block">Folha da semana</span>
               <span className="nl-body-sm text-[var(--nl-muted)]">
@@ -559,10 +559,10 @@ export function FinancialHubView({
             </span>
           </span>
           <span className="flex items-center gap-1.5 flex-none">
-            <b className="nl-label text-[#46d3ec] tabular-nums">
+            <b className="nl-label text-[var(--nl-bright)] tabular-nums">
               {formatUsd(payroll.totalPayout)}
             </b>
-            <ChevronRight className="w-4 h-4 text-[#8dddf0]" aria-hidden="true" />
+            <ChevronRight className="w-4 h-4 text-[var(--nl-soft)]" aria-hidden="true" />
           </span>
         </button>
       </div>
