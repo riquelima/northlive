@@ -84,7 +84,7 @@ h2,
 
 .nl-scroll-region {
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+  touch-action: pan-x pan-y;
 }
 
 /* Native iPhone touch press spring */
@@ -706,6 +706,7 @@ h2,
   -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
 }
 
 .nl-chip-row::-webkit-scrollbar {

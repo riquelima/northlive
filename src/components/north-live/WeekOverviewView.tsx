@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { getWeekDayKeys, parseUsdAmount } from "@/lib/north-live/insights-engine";
 import { computeCleaningStatus, isBookingVisible } from "@/lib/north-live/schedule-engine";
@@ -67,8 +67,26 @@ export function WeekOverviewView({
 }: WeekOverviewViewProps) {
   const isAdmin = role === "admin";
   const today = etParts(nowMs);
+  const [activeDay, setActiveDay] = useState(today.key);
+  const stripRef = useRef<HTMLDivElement | null>(null);
 
   const dayKeys = useMemo(() => getWeekDayKeys(today.key), [today.key]);
+
+  useEffect(() => {
+    if (!dayKeys.includes(activeDay)) setActiveDay(today.key);
+  }, [activeDay, dayKeys, today.key]);
+
+  function pickDay(dayKey: string) {
+    setActiveDay(dayKey);
+    const strip = stripRef.current;
+    const chip = strip?.querySelector<HTMLElement>(`[data-day="${dayKey}"]`);
+    if (strip && chip) {
+      strip.scrollTo({
+        left: chip.offsetLeft - strip.clientWidth / 2 + chip.offsetWidth / 2,
+        behavior: "smooth",
+      });
+    }
+  }
 
   const { daySummaries, weekTotalJobs, weekTotalRevenue, weekUnassigned } =
     useMemo(() => {
@@ -143,23 +161,26 @@ export function WeekOverviewView({
 
       {/* Swipeable 7-day strip */}
       <div
+        ref={stripRef}
+        style={{ touchAction: "pan-x pan-y" }}
         className="nl-no-scrollbar flex gap-1.5 p-1.5 rounded-[22px] bg-[#0a2e3c]/70 border border-[#1d6480]/40 overflow-x-auto overscroll-x-contain"
         role="group"
         aria-label="Dias da semana"
       >
         {dayKeys.map((dayKey) => {
           const parts = parseDayKey(dayKey);
-          const isToday = dayKey === today.key;
+          const active = dayKey === activeDay;
           const summary = daySummaries.find((d) => d.dayKey === dayKey);
           return (
             <button
               key={dayKey}
               type="button"
-              aria-pressed={isToday}
-              aria-label={`Abrir ${shortDate(dayKey)}`}
-              onClick={() => onSelectDay(dayKey)}
-              className={`flex-1 min-w-[40px] min-h-[52px] flex flex-col items-center justify-center rounded-[14px] nl-press ${
-                isToday
+              data-day={dayKey}
+              aria-pressed={active}
+              aria-label={`Ver ${shortDate(dayKey)}`}
+              onClick={() => pickDay(dayKey)}
+              className={`flex-1 min-w-[52px] min-h-[52px] flex flex-col items-center justify-center rounded-[14px] nl-press ${
+                active
                   ? "bg-gradient-to-b from-[#8dddf0] to-[#0ec0e0] text-[#031e29] shadow-sm"
                   : "text-[var(--nl-ink)]"
               }`}
@@ -171,7 +192,7 @@ export function WeekOverviewView({
               {summary && summary.rows.length > 0 ? (
                 <span
                   className={`w-1 h-1 rounded-full ${
-                    isToday ? "bg-[#031e29]/70" : "bg-[#46d3ec]"
+                    active ? "bg-[#031e29]/70" : "bg-[#46d3ec]"
                   }`}
                 />
               ) : (
@@ -182,9 +203,9 @@ export function WeekOverviewView({
         })}
       </div>
 
-      {/* Upcoming days */}
-      <section className="flex flex-col gap-3" aria-label="Próximos dias">
-        {daySummaries.map(({ dayKey, rows, dayRev, dayUnas }) => {
+      {/* Selected day */}
+      <section className="flex flex-col gap-3" aria-label="Dia selecionado">
+        {daySummaries.filter((d) => d.dayKey === activeDay).map(({ dayKey, rows, dayRev, dayUnas }) => {
           const isToday = dayKey === today.key;
           const parts = parseDayKey(dayKey);
           const title = `${isToday ? "Hoje · " : ""}${weekdayShort(parts).replace(
@@ -194,11 +215,7 @@ export function WeekOverviewView({
 
           return (
             <article key={dayKey} className="nl-card p-4 flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={() => onSelectDay(dayKey)}
-                className="flex items-center justify-between gap-3 text-left nl-press"
-              >
+              <div className="flex items-center justify-between gap-3 text-left">
                 <div className="min-w-0">
                   <h2 className="nl-headline text-[var(--nl-ink)] truncate">
                     {title}
@@ -217,7 +234,7 @@ export function WeekOverviewView({
                     {rows.length}
                   </span>
                 )}
-              </button>
+              </div>
 
               {rows.length === 0 ? (
                 <p className="nl-body-sm text-[var(--nl-muted)] pt-2 border-t border-[#12495e]/60">
@@ -225,7 +242,7 @@ export function WeekOverviewView({
                 </p>
               ) : (
                 <div className="flex flex-col gap-1.5 pt-2 border-t border-[#12495e]/60">
-                  {rows.slice(0, 3).map(({ o, s }) => {
+                  {rows.map(({ o, s }) => {
                     const cleaners =
                       s.ps.length > 0
                         ? s.ps.map((p) => teams[p.w] || p.w)
@@ -264,15 +281,13 @@ export function WeekOverviewView({
                       </button>
                     );
                   })}
-                  {rows.length > 3 ? (
-                    <button
-                      type="button"
-                      onClick={() => onSelectDay(dayKey)}
-                      className="min-h-[34px] text-left nl-label text-[#46d3ec]"
-                    >
-                      +{rows.length - 3} mais reservas
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => onSelectDay(dayKey)}
+                    className="min-h-[40px] mt-1 rounded-full bg-[#0ec0e0]/15 border border-[#0ec0e0]/40 text-[#8dddf0] nl-label nl-press"
+                  >
+                    Abrir na Agenda
+                  </button>
                 </div>
               )}
             </article>
