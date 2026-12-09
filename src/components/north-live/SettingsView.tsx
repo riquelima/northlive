@@ -15,6 +15,7 @@ import {
   X,
 } from "./fa-icons";
 import type { PushClientCapabilities } from "@/lib/client/push-client";
+import { useSwipeBack } from "@/lib/client/use-swipe-back";
 import { formatTime, relativeWhen } from "@/lib/north-live/time";
 import type { ManagedUserPublic, RecurringRule } from "@/lib/north-live/types";
 import { GoogleLogoIcon } from "./BrandLogo";
@@ -81,6 +82,7 @@ export function SettingsView({
   const [newTime, setNewTime] = useState("09:00");
   const [pwaHintDismissed, setPwaHintDismissed] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  useSwipeBack(() => setView("main"), { enabled: view === "users" });
 
   const [managedUsers, setManagedUsers] = useState<ManagedUserPublic[]>([]);
   const [usersBusy, setUsersBusy] = useState(false);

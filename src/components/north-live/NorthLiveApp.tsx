@@ -25,6 +25,7 @@ import {
   type PushClientCapabilities,
 } from "@/lib/client/push-client";
 import { playNavClickSound, primeNavAudio } from "@/lib/client/ui-sound";
+import { useSwipeBack } from "@/lib/client/use-swipe-back";
 import { notificationCopyForAlert } from "@/lib/north-live/notification-copy";
 import {
   ALERT_KIND_META,
@@ -323,39 +324,60 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     if (!pullRefreshingRef.current) setPull(0);
   }, [setPull]);
 
+  type ViewSnapshot = { screen: "tabs" | "settings" | "teams"; tab: TabId };
+  const viewStackRef = useRef<ViewSnapshot[]>([]);
+  const viewRef = useRef<ViewSnapshot>({ screen, tab });
+  viewRef.current = { screen, tab };
+
+  const pushView = useCallback(() => {
+    viewStackRef.current = [
+      ...viewStackRef.current.slice(-19),
+      viewRef.current,
+    ];
+  }, []);
+
+  const goBack = useCallback(() => {
+    const prev = viewStackRef.current.pop();
+    if (prev) {
+      setNavDir("back");
+      setScreen(prev.screen);
+      setTab(prev.tab);
+      mainScrollRef.current?.scrollTo({ top: 0 });
+      return;
+    }
+    if (viewRef.current.screen !== "tabs") {
+      setNavDir("back");
+      setScreen("tabs");
+      mainScrollRef.current?.scrollTo({ top: 0 });
+    }
+  }, []);
+
+  useSwipeBack(goBack);
+
   const openSettings = useCallback(() => {
+    pushView();
     setNavDir("forward");
     setScreen("settings");
     mainScrollRef.current?.scrollTo({ top: 0 });
-  }, []);
+  }, [pushView]);
 
   const openTeams = useCallback(() => {
+    pushView();
     setNavDir("forward");
     setScreen("teams");
     mainScrollRef.current?.scrollTo({ top: 0 });
-  }, []);
-
-  const backFromTeams = useCallback(() => {
-    setNavDir("back");
-    setScreen("settings");
-    mainScrollRef.current?.scrollTo({ top: 0 });
-  }, []);
-
-  const backToTabs = useCallback(() => {
-    setNavDir("back");
-    setScreen("tabs");
-    mainScrollRef.current?.scrollTo({ top: 0 });
-  }, []);
+  }, [pushView]);
 
   const switchTab = useCallback(
     (id: TabId) => {
+      if (id !== tab) pushView();
       const order: TabId[] = ["agenda", "semana", "alertas", "pag", "rev"];
       setNavDir(order.indexOf(id) >= order.indexOf(tab) ? "forward" : "back");
       setTab(id);
       setScreen("tabs");
       mainScrollRef.current?.scrollTo({ top: 0 });
     },
-    [tab],
+    [pushView, tab],
   );
 
   // Boot + handle OAuth callback & notification deep-links (`?tab=...`, `?gmail=connected`)
@@ -696,6 +718,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    viewStackRef.current = [];
     setScreen("tabs");
     setSession(null);
     setData(null);
@@ -773,6 +796,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         onSuccess={(user) => {
           setSession(user);
           setTab("agenda");
+          viewStackRef.current = [];
           setScreen("tabs");
           setNavDir("forward");
           setLoading(true);
@@ -1093,7 +1117,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     </>
                   ) : screen === "settings" ? (
                     <SettingsView
-                      onBack={backToTabs}
+                      onBack={goBack}
                       backLabel={tabLabels[tab]}
                       userEmail={session.email}
                       role={session.role}
@@ -1112,7 +1136,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     />
                   ) : (
                     <TeamsView
-                      onBack={backFromTeams}
+                      onBack={goBack}
                       bookingsByKey={data.O}
                       events={data.EV}
                       teams={data.teams}

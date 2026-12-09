@@ -19,6 +19,7 @@ import {
   parseUsdAmount,
 } from "@/lib/north-live/insights-engine";
 import { isBookingVisible, matchPayment } from "@/lib/north-live/schedule-engine";
+import { useSwipeBack } from "@/lib/client/use-swipe-back";
 import { addDays, etParts, formatTime, shortDate } from "@/lib/north-live/time";
 import type {
   AlertItem,
@@ -89,6 +90,7 @@ export function FinancialHubView({
   const [payFilter, setPayFilter] = useState<PayFilter>("all");
   const [weekMode, setWeekMode] = useState<"calendar" | "rolling">("calendar");
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  useSwipeBack(() => setView("caixa"), { enabled: view !== "caixa" });
   const today = etParts(nowMs);
 
   const moneyRadar = useMemo(
