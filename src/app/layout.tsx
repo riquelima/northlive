@@ -1,29 +1,28 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Instrument_Sans,
-  Spline_Sans_Mono,
-  Wix_Madefor_Display,
-} from "next/font/google";
+import localFont from "next/font/local";
 import { IosViewportLock } from "@/components/north-live/IosViewportLock";
 import "./globals.css";
 
-const instrumentSans = Instrument_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const instrumentSans = localFont({
+  src: "./fonts/instrument-sans.woff2",
+  weight: "400 700",
+  style: "normal",
   variable: "--font-instrument-sans",
   display: "swap",
 });
 
-const wixMadefor = Wix_Madefor_Display({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+const wixMadefor = localFont({
+  src: "./fonts/wix-madefor.woff2",
+  weight: "600 800",
+  style: "normal",
   variable: "--font-wix-madefor",
   display: "swap",
 });
 
-const splineMono = Spline_Sans_Mono({
-  subsets: ["latin"],
-  weight: ["500", "600"],
+const splineMono = localFont({
+  src: "./fonts/spline-mono.woff2",
+  weight: "500 600",
+  style: "normal",
   variable: "--font-spline-mono",
   display: "swap",
 });
