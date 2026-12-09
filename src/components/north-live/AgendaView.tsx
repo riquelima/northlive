@@ -73,12 +73,14 @@ const CONFIRMATION_OPTIONS = [
   {
     id: "confirmed",
     label: "Confirmar serviço",
+    activeLabel: "Serviço confirmado",
     Icon: CircleCheck,
     active: "border-[#1f9d5a] bg-[#1f9d5a] text-white",
   },
   {
     id: "cancelled",
     label: "Cancelar",
+    activeLabel: "Serviço cancelado",
     Icon: CircleXmark,
     active: "border-[#d93636] bg-[#d93636] text-white",
   },
@@ -428,14 +430,19 @@ export function AgendaView({
                           type="button"
                           aria-pressed={active}
                           onClick={() => void onSetConfirmation(o.k, opt.id)}
-                          className={`min-h-[40px] rounded-full border nl-label nl-press inline-flex items-center justify-center gap-1.5 ${
+                          className={`min-h-[40px] rounded-full border nl-label nl-press inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
                             active
                               ? opt.active
                               : "border-[var(--nl-primary)]/35 bg-[var(--nl-fill)]/10 text-[var(--nl-soft)]"
                           }`}
                         >
                           <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                          {opt.label}
+                          <span
+                            key={active ? opt.activeLabel : opt.label}
+                            className={active ? "nl-confirm-pop" : undefined}
+                          >
+                            {active ? opt.activeLabel : opt.label}
+                          </span>
                         </button>
                       );
                     })}
