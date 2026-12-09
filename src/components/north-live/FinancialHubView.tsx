@@ -180,7 +180,7 @@ export function FinancialHubView({
   }
 
   const backToCaixa = (
-    <div className="flex items-center gap-2">
+    <div className="sticky top-0 z-20 -mx-4 -mt-4 px-4 pt-4 pb-2 nl-glass-header flex items-center gap-2">
       <button
         type="button"
         onClick={() => setView("caixa")}

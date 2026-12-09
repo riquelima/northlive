@@ -101,6 +101,7 @@ export function SettingsView({
     if (view === "users" && isAdmin) {
       void loadUsers();
     }
+    document.querySelector("main")?.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, isAdmin]);
 
@@ -218,7 +219,7 @@ export function SettingsView({
   if (view === "users") {
     return (
       <div className="flex flex-col gap-4 nl-screen-enter">
-        <header className="flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setView("main")}
@@ -350,7 +351,7 @@ export function SettingsView({
 
   return (
     <div className="flex flex-col gap-4 nl-screen-enter">
-      <header className="flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}

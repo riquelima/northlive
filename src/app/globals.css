@@ -721,7 +721,8 @@ h2,
   border: 1px solid rgba(29, 100, 128, 0.5);
   color: #f4fafd;
   padding: 0 16px;
-  font-size: 15px;
+  /* 16px keeps iOS from zooming the page when a field is focused. */
+  font-size: 16px;
   line-height: 22px;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -836,6 +837,11 @@ h2,
 
 .nl-press:active {
   transform: scale(0.975);
+}
+
+.nl-main-scroll {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
 }
 
 .nl-no-scrollbar {

@@ -326,21 +326,25 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const openSettings = useCallback(() => {
     setNavDir("forward");
     setScreen("settings");
+    mainScrollRef.current?.scrollTo({ top: 0 });
   }, []);
 
   const openTeams = useCallback(() => {
     setNavDir("forward");
     setScreen("teams");
+    mainScrollRef.current?.scrollTo({ top: 0 });
   }, []);
 
   const backFromTeams = useCallback(() => {
     setNavDir("back");
     setScreen("settings");
+    mainScrollRef.current?.scrollTo({ top: 0 });
   }, []);
 
   const backToTabs = useCallback(() => {
     setNavDir("back");
     setScreen("tabs");
+    mainScrollRef.current?.scrollTo({ top: 0 });
   }, []);
 
   const switchTab = useCallback(
@@ -349,6 +353,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       setNavDir(order.indexOf(id) >= order.indexOf(tab) ? "forward" : "back");
       setTab(id);
       setScreen("tabs");
+      mainScrollRef.current?.scrollTo({ top: 0 });
     },
     [tab],
   );
@@ -851,7 +856,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
           onTouchMove={handlePullMove}
           onTouchEnd={handlePullEnd}
           onTouchCancel={handlePullCancel}
-          className="nl-main-scroll relative flex-1 min-h-0 overflow-y-auto overscroll-y-contain nl-scroll-region px-4 pt-4 pb-6"
+          className={`nl-main-scroll relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-x-none overscroll-y-contain nl-scroll-region px-4 pb-6 ${screen === "tabs" ? "pt-4" : "pt-0"}`}
         >
           <div
             aria-hidden="true"

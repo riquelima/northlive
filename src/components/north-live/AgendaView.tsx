@@ -269,7 +269,7 @@ export function AgendaView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar cliente, cleaner ou #booking"
-            className="nl-input rounded-full min-h-[44px] pl-10 pr-4 text-[13px]"
+            className="nl-input rounded-full min-h-[44px] pl-10 pr-4 text-base"
           />
         </div>
       </label>

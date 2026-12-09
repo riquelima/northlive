@@ -104,7 +104,7 @@ export function TeamsView({
 
   return (
     <div className="flex flex-col gap-4 nl-screen-enter">
-      <header className="flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 -mx-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-2 nl-glass-header flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
