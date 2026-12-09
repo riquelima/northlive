@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail } from "./fa-icons";
 import { BrandSparkleIcon } from "./BrandLogo";
 
 interface LoginScreenProps {

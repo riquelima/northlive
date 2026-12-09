@@ -846,3 +846,15 @@ h2,
 .nl-no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Font Awesome: base defaults inside the base layer so Tailwind size
+   utilities (w-4, h-5, …) always win. */
+@layer base {
+  :where(.svg-inline--fa) {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    overflow: visible;
+    vertical-align: -0.125em;
+  }
+}

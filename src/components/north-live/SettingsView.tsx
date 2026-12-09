@@ -13,7 +13,7 @@ import {
   Trash2,
   Users,
   X,
-} from "lucide-react";
+} from "./fa-icons";
 import type { PushClientCapabilities } from "@/lib/client/push-client";
 import { formatTime, relativeWhen } from "@/lib/north-live/time";
 import type { ManagedUserPublic, RecurringRule } from "@/lib/north-live/types";

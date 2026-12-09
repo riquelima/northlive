@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Award, Star, Trophy } from "lucide-react";
+import { Award, Star, Trophy } from "./fa-icons";
 import { computeSatisfactionRanking } from "@/lib/north-live/insights-engine";
 import type { AlertItem, ScheduledBooking, StatusEvent } from "@/lib/north-live/types";
 import { GlassHero, ScreenTitle, Segmented } from "./MobileUI";

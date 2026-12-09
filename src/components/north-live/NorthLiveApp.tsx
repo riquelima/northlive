@@ -13,7 +13,7 @@ import {
   RefreshCw,
   Settings,
   X,
-} from "lucide-react";
+} from "./fa-icons";
 import {
   closeAlertNotifications,
   detectPushCapabilities,

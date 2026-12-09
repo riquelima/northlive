@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { BellRing, PlusSquare, Share, X } from "lucide-react";
+import { BellRing, PlusSquare, Share, X } from "./fa-icons";
 import type { PushClientCapabilities } from "@/lib/client/push-client";
 import { BrandSparkleIcon } from "./BrandLogo";
 

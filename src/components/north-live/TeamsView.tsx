@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Users } from "lucide-react";
+import { ChevronLeft, Users } from "./fa-icons";
 import { getWeekDayKeys } from "@/lib/north-live/insights-engine";
 import { etParts, weekdayShort } from "@/lib/north-live/time";
 import type { ScheduledBooking, StatusEvent } from "@/lib/north-live/types";

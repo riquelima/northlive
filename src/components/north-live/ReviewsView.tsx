@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { ExternalLink, Mail, Star } from "lucide-react";
+import { ExternalLink, Mail, Star } from "./fa-icons";
 import { ALERT_KIND_META } from "@/lib/north-live/schedule-engine";
 import { relativeWhen } from "@/lib/north-live/time";
 import type { AlertItem } from "@/lib/north-live/types";

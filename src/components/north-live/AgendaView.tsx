@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from "react";
 import {
   ChevronDown,
+  CircleCheck,
+  CircleXmark,
   Clock,
   ExternalLink,
   EyeOff,
@@ -11,7 +13,8 @@ import {
   RotateCcw,
   Search,
   Sparkles,
-} from "lucide-react";
+  StatusGlyph,
+} from "./fa-icons";
 import { parseUsdAmount } from "@/lib/north-live/insights-engine";
 import {
   STATUS_META,
@@ -70,11 +73,13 @@ const CONFIRMATION_OPTIONS = [
   {
     id: "confirmed",
     label: "Confirmar serviço",
+    Icon: CircleCheck,
     active: "border-[#1f9d5a] bg-[#1f9d5a] text-white",
   },
   {
     id: "cancelled",
     label: "Cancelar",
+    Icon: CircleXmark,
     active: "border-[#d93636] bg-[#d93636] text-white",
   },
 ] as const;
@@ -129,7 +134,6 @@ export function AgendaView({
 }: AgendaViewProps) {
   const isAdmin = role === "admin";
   const [filterStatus, setFilterStatus] = useState<"all" | CleaningStatus>("all");
-  const [selectedTeam, setSelectedTeam] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [payDrafts, setPayDrafts] = useState<
@@ -188,29 +192,10 @@ export function AgendaView({
     [visibleRows],
   );
 
-  const teamFilterOptions = useMemo(() => {
-    const labels = new Set<string>();
-    for (const { o, s } of visibleRows) {
-      const names = s.ps.length > 0 ? s.ps.map((p) => p.w) : o.pr || [];
-      for (const n of names) {
-        const label = teams[n]?.trim() || n.trim();
-        if (label) labels.add(label);
-      }
-    }
-    return [...labels].sort((a, b) => a.localeCompare(b));
-  }, [teams, visibleRows]);
-
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return visibleRows.filter(({ o, s }) => {
       if (filterStatus !== "all" && s.st !== filterStatus) return false;
-      if (selectedTeam !== "all") {
-        const names = s.ps.length > 0 ? s.ps.map((p) => p.w) : o.pr || [];
-        const matchesTeam = names.some(
-          (n) => (teams[n]?.trim() || n.trim()) === selectedTeam,
-        );
-        if (!matchesTeam) return false;
-      }
       if (!q) return true;
       const haystack = [
         o.cu,
@@ -224,7 +209,7 @@ export function AgendaView({
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [visibleRows, filterStatus, selectedTeam, searchQuery, teams]);
+  }, [visibleRows, filterStatus, searchQuery, teams]);
 
   const chips: Array<{
     key: "all" | CleaningStatus;
@@ -312,34 +297,6 @@ export function AgendaView({
           ))}
       </div>
 
-      {/* Team filters */}
-      {teamFilterOptions.length > 1 ? (
-        <div className="nl-chip-row -mt-2" role="group" aria-label="Filtrar por equipe">
-          <button
-            type="button"
-            aria-pressed={selectedTeam === "all"}
-            onClick={() => setSelectedTeam("all")}
-            className="nl-chip"
-          >
-            Todas equipes
-          </button>
-          {teamFilterOptions.map((teamLabel) => {
-            const active = selectedTeam === teamLabel;
-            return (
-              <button
-                key={teamLabel}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSelectedTeam(active ? "all" : teamLabel)}
-                className="nl-chip"
-              >
-                {teamLabel}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
       {/* Cleaning cards */}
       <div key={selectedDay} className="nl-screen-enter flex flex-col gap-3">
         {!visibleRows.length ? (
@@ -399,7 +356,10 @@ export function AgendaView({
                         <span className="nl-mono text-[#8dddf0] tabular-nums">
                           {clockLabel(o.st)}
                         </span>
-                        <SolidChip hex={meta.hex}>{meta.label}</SolidChip>
+                        <SolidChip hex={meta.hex}>
+                          <StatusGlyph status={s.st} className="w-3 h-3" />
+                          {meta.label}
+                        </SolidChip>
                         {subText ? (
                           <span className="text-[10px] text-[var(--nl-muted)] tabular-nums">
                             {subText}
@@ -468,12 +428,13 @@ export function AgendaView({
                           type="button"
                           aria-pressed={active}
                           onClick={() => void onSetConfirmation(o.k, opt.id)}
-                          className={`min-h-[40px] rounded-full border nl-label nl-press ${
+                          className={`min-h-[40px] rounded-full border nl-label nl-press inline-flex items-center justify-center gap-1.5 ${
                             active
                               ? opt.active
                               : "border-[#0ec0e0]/35 bg-[#0ec0e0]/10 text-[#8dddf0]"
                           }`}
                         >
+                          <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
                           {opt.label}
                         </button>
                       );

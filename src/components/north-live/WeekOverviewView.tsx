@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "./fa-icons";
 import { getWeekDayKeys, parseUsdAmount } from "@/lib/north-live/insights-engine";
 import { computeCleaningStatus, isBookingVisible } from "@/lib/north-live/schedule-engine";
 import {

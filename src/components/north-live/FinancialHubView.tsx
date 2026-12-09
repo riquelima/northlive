@@ -11,7 +11,7 @@ import {
   MessageCircle,
   Users,
   Wallet,
-} from "lucide-react";
+} from "./fa-icons";
 import {
   computeCleanerPayroll,
   computeMoneyOnTable,

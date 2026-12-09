@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Mail, Megaphone, Send, Trash2 } from "lucide-react";
+import { ExternalLink, Mail, Megaphone, Send, Trash2 } from "./fa-icons";
 import {
   ALERT_KIND_META,
   CRITICAL_ALERT_KINDS,
