@@ -828,20 +828,6 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                 </div>
 
                 <div className="flex items-center gap-2 flex-none">
-                  {isAdmin ? (
-                    <button
-                      type="button"
-                      onClick={() => void triggerSync(false)}
-                      disabled={syncing}
-                      aria-label="Sincronizar agenda"
-                      className="nl-icon-btn"
-                    >
-                      <RefreshCw
-                        className={`w-[19px] h-[19px] text-[#46d3ec] ${syncing ? "animate-spin" : ""}`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  ) : null}
                   <button
                     type="button"
                     onClick={openSettings}
