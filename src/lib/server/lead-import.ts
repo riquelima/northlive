@@ -20,7 +20,7 @@ const HEADER_ALIASES: Record<LeadField, string[]> = {
   phone: ["phone", "telefone", "celular", "mobile", "whatsapp", "phone number", "telefone celular", "fone", "number", "numero", "tel"],
   email: ["email", "e-mail", "mail", "correio"],
   city: ["city", "cidade", "location", "localizacao", "address", "endereco", "state", "estado", "zip"],
-  service: ["service", "servico", "interest", "interesse", "product", "produto", "job", "tipo de servico", "need", "necessidade"],
+  service: ["service", "servico", "interest", "interesse", "product", "produto", "job", "tipo de servico", "need", "necessidade", "segmento", "segment", "industry", "setor", "categoria"],
   notes: ["notes", "notas", "note", "observacao", "message", "mensagem", "comments", "comentarios", "description", "descricao"],
 };
 
@@ -56,7 +56,10 @@ export function normalizeUsPhone(raw: unknown): string | null {
 }
 
 export function detectColumns(headers: string[]): ColumnMap {
-  const normalized = headers.map((h) => ({ raw: h, key: normalizeHeader(h) }));
+  // Empty headers (like "#") must never match: every alias includes "".
+  const normalized = headers
+    .map((h) => ({ raw: h, key: normalizeHeader(h) }))
+    .filter((h) => h.key.length > 0);
   const map: ColumnMap = {};
   for (const field of FIELDS) {
     const aliases = HEADER_ALIASES[field];
@@ -65,8 +68,14 @@ export function detectColumns(headers: string[]): ColumnMap {
       map[field] = exact.raw;
       continue;
     }
-    const partial = normalized.find((h) =>
-      aliases.some((alias) => h.key.includes(alias) || alias.includes(h.key)),
+    const partial = normalized.find(
+      (h) =>
+        h.key.length >= 3 &&
+        aliases.some(
+          (alias) =>
+            h.key.includes(alias) ||
+            (alias.length >= 4 && h.key.length >= 4 && alias.includes(h.key)),
+        ),
     );
     if (partial) map[field] = partial.raw;
   }
@@ -78,33 +87,77 @@ export interface SheetData {
   rows: string[][];
 }
 
-/** Reads the first sheet of a CSV/TSV/XLSX file as a header row plus string rows. */
-export function readSheet(buffer: Buffer, filename: string): SheetData {
-  const isText = /\.(csv|tsv|txt)$/i.test(filename);
-  let matrix: unknown[][];
-  if (isText) {
-    const text = buffer.toString("utf8");
-    const workbook = XLSX.read(text, { type: "string", raw: false });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: "" }) as unknown[][];
-  } else {
-    const workbook = XLSX.read(buffer, { type: "buffer" });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: "" }) as unknown[][];
+function headerScore(row: unknown[]): number {
+  const cells = row.map((cell) => normalizeHeader(String(cell ?? "")));
+  let score = 0;
+  for (const field of FIELDS) {
+    for (const cell of cells) {
+      if (!cell) continue;
+      for (const alias of HEADER_ALIASES[field]) {
+        if (cell === alias) score += 3;
+        else if (
+          cell.length >= 4 &&
+          alias.length >= 4 &&
+          (cell.includes(alias) || alias.includes(cell))
+        ) {
+          score += 1;
+        }
+      }
+    }
   }
+  return score;
+}
 
-  const nonEmpty = matrix.filter((row) =>
-    (row || []).some((cell) => String(cell ?? "").trim() !== ""),
-  );
-  if (!nonEmpty.length) return { headers: [], rows: [] };
+/**
+ * Reads every sheet that contains a recognizable header row. Header detection
+ * skips title/instruction rows, so sheets that start with a note still work.
+ */
+export function readSheets(buffer: Buffer, filename: string): SheetData[] {
+  const isText = /\.(csv|tsv|txt)$/i.test(filename);
+  const workbook = isText
+    ? XLSX.read(buffer.toString("utf8"), { type: "string", raw: false })
+    : XLSX.read(buffer, { type: "buffer" });
 
-  const headers = (nonEmpty[0] || []).map((cell) => String(cell ?? "").trim());
-  const rows = nonEmpty
-    .slice(1)
-    .map((row) => headers.map((_, idx) => String((row || [])[idx] ?? "").trim()));
-  let end = headers.length;
-  while (end > 0 && !headers[end - 1]) end--;
-  return { headers: headers.slice(0, end), rows };
+  const sheets: SheetData[] = [];
+  for (const sheetName of workbook.SheetNames) {
+    const matrix = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+      header: 1,
+      raw: false,
+      defval: "",
+    }) as unknown[][];
+    const nonEmpty = matrix.filter((row) =>
+      (row || []).some((cell) => String(cell ?? "").trim() !== ""),
+    );
+    if (!nonEmpty.length) continue;
+
+    let headerIndex = -1;
+    let bestScore = 0;
+    for (let i = 0; i < Math.min(nonEmpty.length, 25); i++) {
+      const score = headerScore(nonEmpty[i] || []);
+      if (score > bestScore) {
+        bestScore = score;
+        headerIndex = i;
+      }
+    }
+    if (headerIndex < 0 || bestScore < 3) continue;
+
+    const headers = (nonEmpty[headerIndex] || []).map((cell) =>
+      String(cell ?? "").trim(),
+    );
+    let end = headers.length;
+    while (end > 0 && !headers[end - 1]) end--;
+    const trimmed = headers.slice(0, end);
+    const rows = nonEmpty
+      .slice(headerIndex + 1)
+      .map((row) => trimmed.map((_, idx) => String((row || [])[idx] ?? "").trim()));
+    sheets.push({ headers: trimmed, rows });
+  }
+  return sheets;
+}
+
+/** First readable sheet, kept for callers that only need one. */
+export function readSheet(buffer: Buffer, filename: string): SheetData {
+  return readSheets(buffer, filename)[0] || { headers: [], rows: [] };
 }
 
 export interface BuildLeadsResult {

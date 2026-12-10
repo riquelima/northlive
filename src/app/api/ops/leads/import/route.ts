@@ -4,7 +4,9 @@ import {
   buildLeads,
   detectColumns,
   mapColumnsWithAi,
-  readSheet,
+  readSheets,
+  type ColumnMap,
+  type ImportedLead,
 } from "@/lib/server/lead-import";
 import { saveState } from "@/lib/server/store";
 
@@ -41,38 +43,65 @@ export async function POST(request: Request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const sheet = readSheet(buffer, file.name);
-    if (!sheet.headers.length) {
-      return NextResponse.json({ error: "A planilha está vazia." }, { status: 400 });
+    const sheets = readSheets(buffer, file.name);
+    if (!sheets.length) {
+      return NextResponse.json(
+        { error: "Não encontrei uma linha de cabeçalho na planilha." },
+        { status: 400 },
+      );
     }
 
-    let mapping = detectColumns(sheet.headers);
+    const mapping: ColumnMap = {};
     let usedAi = false;
-    if (!mapping.phone) {
-      const ai = await mapColumnsWithAi(sheet.headers);
-      if (ai) {
-        mapping = { ...mapping, ...ai };
-        usedAi = true;
+    let skipped = 0;
+    const collected: ImportedLead[] = [];
+
+    for (const sheet of sheets) {
+      let sheetMapping = detectColumns(sheet.headers);
+      if (!sheetMapping.phone && !usedAi) {
+        const ai = await mapColumnsWithAi(sheet.headers);
+        if (ai) {
+          sheetMapping = { ...sheetMapping, ...ai };
+          usedAi = true;
+        }
       }
+      if (!sheetMapping.phone) {
+        skipped += sheet.rows.length;
+        continue;
+      }
+      Object.assign(mapping, sheetMapping);
+      const built = buildLeads(sheet, sheetMapping);
+      collected.push(...built.leads);
+      skipped += built.skipped;
     }
+
+    const seen = new Set<string>();
+    const leads = collected.filter((lead) => {
+      if (seen.has(lead.phone)) {
+        skipped++;
+        return false;
+      }
+      seen.add(lead.phone);
+      return true;
+    });
+
     if (!mapping.phone) {
       return NextResponse.json(
         {
           error:
             "Não encontrei a coluna de telefone. Renomeie a coluna para Telefone / Phone e tente de novo.",
-          headers: sheet.headers,
+          headers: sheets.flatMap((sheet) => sheet.headers),
         },
         { status: 400 },
       );
     }
 
-    const { leads, skipped, mapping: usedMapping } = buildLeads(sheet, mapping);
     if (!leads.length) {
       return NextResponse.json(
         {
           error: "Nenhum lead com telefone válido dos EUA foi encontrado.",
           skipped,
-          headers: sheet.headers,
+          headers: sheets.flatMap((sheet) => sheet.headers),
         },
         { status: 400 },
       );
@@ -113,9 +142,9 @@ export async function POST(request: Request) {
       imported: leads.length,
       skipped,
       created,
-      mapping: usedMapping,
+      mapping,
       usedAi,
-      headers: sheet.headers,
+      headers: sheets.flatMap((sheet) => sheet.headers),
     });
   } catch {
     return NextResponse.json(

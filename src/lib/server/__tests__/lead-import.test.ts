@@ -5,6 +5,7 @@ import {
   detectColumns,
   normalizeUsPhone,
   readSheet,
+  readSheets,
 } from "../lead-import";
 
 describe("lead import", () => {
@@ -76,5 +77,43 @@ describe("lead import", () => {
       phone: "+14705550101",
       city: "Roswell",
     });
+  });
+
+  it("finds the header row after title rows and reads every sheet", () => {
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.aoa_to_sheet([
+        ["Preencha as colunas amarelas a cada contato.", ""],
+        [],
+        ["#", "Empresa", "Cidade", "Telefone", "Contato"],
+        ["1", "Alpha Co", "Atlanta", "+1 770-451-8171", "Ana"],
+      ]),
+      "Melissa",
+    );
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.aoa_to_sheet([
+        ["Leads da semana"],
+        ["", "", ""],
+        ["Empresa", "Telefone"],
+        ["Beta Co", "404-555-1234"],
+        ["Alpha Co", "7704518171"],
+      ]),
+      "Jose",
+    );
+    const buffer = XLSX.write(workbook, {
+      type: "buffer",
+      bookType: "xlsx",
+    }) as Buffer;
+
+    const sheets = readSheets(buffer, "leads.xlsx");
+    expect(sheets).toHaveLength(2);
+    expect(sheets[0].headers).toContain("Telefone");
+    expect(sheets[0].rows[0]).toContain("+1 770-451-8171");
+    const mapping = detectColumns(sheets[0].headers);
+    expect(mapping.phone).toBe("Telefone");
+    expect(buildLeads(sheets[0], mapping).leads).toHaveLength(1);
+    expect(buildLeads(sheets[1], detectColumns(sheets[1].headers)).leads).toHaveLength(2);
   });
 });
