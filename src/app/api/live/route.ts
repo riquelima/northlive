@@ -59,6 +59,7 @@ export async function GET(request: Request) {
     O: built.O,
     EV: built.EV,
     AL: built.AL,
+    LD: built.LD,
     commissionPct: isAdmin ? state.commissionPct ?? 50 : 50,
     teams: state.teams,
     recurring: state.recurring,

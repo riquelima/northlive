@@ -47,6 +47,7 @@ import {
   faStar,
   faSun,
   faTrashCan,
+  faUserPlus,
   faTriangleExclamation,
   faTrophy,
   faUsers,
@@ -110,6 +111,7 @@ export const Star = make(faStar);
 export const Trash2 = make(faTrashCan);
 export const Trophy = make(faTrophy);
 export const Users = make(faUsers);
+export const UserPlus = make(faUserPlus);
 export const Wallet = make(faWallet);
 export const X = make(faXmark);
 export const Sun = make(faSun);

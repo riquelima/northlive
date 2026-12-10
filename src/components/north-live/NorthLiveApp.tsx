@@ -12,6 +12,7 @@ import {
   CalendarRange,
   RefreshCw,
   Settings,
+  UserPlus,
   X,
 } from "./fa-icons";
 import {
@@ -36,6 +37,7 @@ import { etParts } from "@/lib/north-live/time";
 import type {
   AlertItem,
   BookingConfirmation,
+  LeadItem,
   ManualPaymentEntry,
   RecurringRule,
   ScheduledBooking,
@@ -47,6 +49,7 @@ import { AgendaView } from "./AgendaView";
 import { AlertsAndPaymentsView } from "./AlertsAndPaymentsView";
 import { BrandSparkleIcon, GoogleLogoIcon } from "./BrandLogo";
 import { FinancialHubView } from "./FinancialHubView";
+import { LeadsView } from "./LeadsView";
 import { LoginScreen } from "./LoginScreen";
 import { NotificationPromptBanner } from "./NotificationPromptBanner";
 import { QualityHubView } from "./QualityHubView";
@@ -55,7 +58,7 @@ import { TabErrorBoundary } from "./TabErrorBoundary";
 import { TeamsView } from "./TeamsView";
 import { WeekOverviewView } from "./WeekOverviewView";
 
-type TabId = "agenda" | "semana" | "alertas" | "pag" | "rev";
+type TabId = "agenda" | "semana" | "alertas" | "pag" | "rev" | "lead";
 
 interface LiveToastItem {
   id: string;
@@ -79,6 +82,7 @@ interface LivePayload {
   O: Record<string, ScheduledBooking>;
   EV: StatusEvent[];
   AL: AlertItem[];
+  LD: LeadItem[];
   commissionPct?: number;
   teams: Record<string, string>;
   recurring: RecurringRule[];
@@ -371,7 +375,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   const switchTab = useCallback(
     (id: TabId) => {
       if (id !== tab) pushView();
-      const order: TabId[] = ["agenda", "semana", "alertas", "pag", "rev"];
+      const order: TabId[] = ["agenda", "semana", "alertas", "pag", "rev", "lead"];
       setNavDir(order.indexOf(id) >= order.indexOf(tab) ? "forward" : "back");
       setTab(id);
       setScreen("tabs");
@@ -401,7 +405,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       tabParam &&
       (sessionRole === "team"
         ? ["agenda", "semana", "alertas"].includes(tabParam)
-        : ["agenda", "semana", "alertas", "pag", "rev"].includes(tabParam))
+        : ["agenda", "semana", "alertas", "pag", "rev", "lead"].includes(tabParam))
     ) {
       setTab(tabParam);
     }
@@ -561,7 +565,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   }, [data, session?.role, alertBadgeCount, payBadgeCount]);
 
   useEffect(() => {
-    if (session?.role === "team" && (tab === "pag" || tab === "rev")) {
+    if (session?.role === "team" && (tab === "pag" || tab === "rev" || tab === "lead")) {
       setTab("agenda");
     }
   }, [session?.role, tab]);
@@ -826,6 +830,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     alertas: "Alertas",
     pag: "Caixa",
     rev: "Qualidade",
+    lead: "Leads",
   };
 
   return (
@@ -1114,6 +1119,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                           nowMs={nowMs}
                         />
                       ) : null}
+
+                      {isAdmin && tab === "lead" ? (
+                        <LeadsView leads={data.LD} />
+                      ) : null}
                     </>
                   ) : screen === "settings" ? (
                     <SettingsView
@@ -1157,7 +1166,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             className="nl-bottom-nav relative flex-none z-40 w-full px-3 pt-1 pb-[max(10px,env(safe-area-inset-bottom))]"
           >
             <div
-              className={`mx-auto max-w-[358px] grid ${isAdmin ? "grid-cols-5" : "grid-cols-3"} gap-0.5 p-1.5 rounded-full border border-[#1d6480]/55 bg-[#0a2e3c]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
+              data-tabs={isAdmin ? "6" : "3"}
+              className={`mx-auto max-w-[358px] grid ${isAdmin ? "grid-cols-6" : "grid-cols-3"} gap-0.5 p-1.5 rounded-full border border-[#1d6480]/55 bg-[#0a2e3c]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
             >
               {(isAdmin
                 ? ([
@@ -1166,6 +1176,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
                     { id: "pag", label: "Caixa", Icon: Banknote, badge: payBadgeCount },
                     { id: "rev", label: "Qualidade", Icon: BadgeCheck, badge: 0 },
+                    { id: "lead", label: "Leads", Icon: UserPlus, badge: 0 },
                   ] as const)
                 : ([
                     { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },

@@ -135,6 +135,15 @@ export interface AlertItem {
   next?: string; // New day for postponed bookings
 }
 
+export interface LeadItem {
+  id: string;
+  t: number;
+  cu: string; // Display name, e.g. "N. O."
+  who: string; // Source, e.g. Thumbtack
+  d: string; // Summary of what the lead asked for
+  s: string; // Original subject
+}
+
 export interface ProviderProgress {
   w: string;
   otw?: number;

@@ -14,6 +14,7 @@ import type {
   AlertItem,
   CleaningStatus,
   ComputedStatus,
+  LeadItem,
   ManualPaymentEntry,
   MessageKind,
   ParsedBooking,
@@ -102,6 +103,20 @@ export const normalizeName = (s: string | null | undefined): string =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** Best-effort display name for a lead email ("N. O.", "C. H.", …). */
+export function leadDisplayName(msg: Pick<ParsedMessage, "cu" | "s" | "d">): string {
+  const text = `${msg.s || ""} ${msg.d || ""}`;
+  const match =
+    /(?:Customer\s+)?([A-ZÀ-Ý][\wÀ-ÿ'.-]*(?:\s+[A-ZÀ-Ý][\wÀ-ÿ'.-]*){0,2})\s+(?:is looking for|needs)\b/.exec(
+      text,
+    );
+  if (match) {
+    const name = match[1].replace(/^Customer\s+/i, "").trim();
+    if (name && !/^(great fit|new lead)$/i.test(name)) return name;
+  }
+  return msg.cu?.trim() || "Lead";
+}
+
 export const bookingKey = (id: string, day: string): string => `${id}|${day}`;
 
 export function fqToIntervalDays(fq: string | null | undefined): number {
@@ -147,6 +162,7 @@ export interface BuiltSchedule {
   O: Record<string, ScheduledBooking>;
   EV: StatusEvent[];
   AL: AlertItem[];
+  LD: LeadItem[];
 }
 
 export function buildSchedule(
@@ -161,6 +177,7 @@ export function buildSchedule(
   const O: Record<string, ScheduledBooking> = {};
   const EV: StatusEvent[] = [];
   const AL: AlertItem[] = [];
+  const LD: LeadItem[] = [];
 
   const upsertBooking = (
     bk: Partial<ParsedBooking> & { id: string; day: string },
@@ -299,6 +316,17 @@ export function buildSchedule(
         prev: msg.prev,
         pst: msg.pst,
         next: msg.next,
+      });
+    }
+
+    if (msg.k === "lead") {
+      LD.push({
+        id: msg.id,
+        t: msg.t,
+        cu: leadDisplayName(msg),
+        who: msg.who || "",
+        d: msg.d || "",
+        s: msg.s || "",
       });
     }
   }
@@ -475,7 +503,7 @@ export function buildSchedule(
     };
   }
 
-  return { O, EV, AL };
+  return { O, EV, AL, LD };
 }
 
 export function computeCleaningStatus(

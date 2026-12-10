@@ -539,6 +539,21 @@ h2,
   .nl-tab-label {
     font-size: 10px;
   }
+
+  /* Six destinations need a little more room on very narrow phones. */
+  [data-tabs="6"] {
+    padding: 4px;
+  }
+
+  [data-tabs="6"] .nl-tab-button {
+    padding-inline: 0;
+    gap: 2px;
+  }
+
+  [data-tabs="6"] .nl-tab-label {
+    font-size: 9px;
+    letter-spacing: -0.1px;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 430px) {
