@@ -327,6 +327,8 @@ export function buildSchedule(
         who: msg.who || "",
         d: msg.d || "",
         s: msg.s || "",
+        ph: msg.ph,
+        call: msg.call,
       });
     }
   }

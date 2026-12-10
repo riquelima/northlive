@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { UserPlus } from "./fa-icons";
 import { etParts } from "@/lib/north-live/time";
-import type { LeadItem } from "@/lib/north-live/types";
+import type { LeadCallStatus, LeadItem } from "@/lib/north-live/types";
 import {
   EmptyCard,
   GlassHero,
@@ -13,33 +13,30 @@ import {
   SolidChip,
 } from "./MobileUI";
 
-export type LeadAiStatus =
-  | "none"
-  | "queued"
-  | "calling"
-  | "answered"
-  | "booked"
-  | "declined";
-
-export interface LeadContactInfo {
-  status: LeadAiStatus;
-  at?: number;
-}
-
 interface LeadsViewProps {
   leads: LeadItem[];
-  /** Filled in once the AI calling integration lands. */
-  contacts?: Record<string, LeadContactInfo>;
+  onRefresh?: () => Promise<void> | void;
 }
 
-const AI_STATUS_META: Record<LeadAiStatus, { label: string; hex: string }> = {
-  none: { label: "Aguardando IA", hex: "#64748B" },
-  queued: { label: "Na fila da IA", hex: "#0EC0E0" },
-  calling: { label: "IA ligando", hex: "#C99700" },
-  answered: { label: "IA falou", hex: "#0A7A92" },
+const CALL_STATUS_META: Record<LeadCallStatus, { label: string; hex: string }> = {
+  queued: { label: "Na fila", hex: "#0EC0E0" },
+  calling: { label: "Ligando", hex: "#C99700" },
+  answered: { label: "Atendeu", hex: "#0A7A92" },
+  transferred: { label: "Transferiu", hex: "#1F9D5A" },
   booked: { label: "Agendou", hex: "#1F9D5A" },
   declined: { label: "Sem interesse", hex: "#D93636" },
+  no_answer: { label: "Sem resposta", hex: "#64748B" },
+  failed: { label: "Falhou", hex: "#D93636" },
 };
+
+const CONTACTED: ReadonlySet<LeadCallStatus> = new Set([
+  "answered",
+  "transferred",
+  "booked",
+  "declined",
+  "no_answer",
+  "failed",
+]);
 
 const MONTHS_PT = [
   "Jan",
@@ -65,43 +62,123 @@ function leadDay(t: number): string {
   return `${String(p.d).padStart(2, "0")} ${MONTHS_PT[p.m - 1]}`;
 }
 
-export function LeadsView({ leads, contacts }: LeadsViewProps) {
+export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
   const [filter, setFilter] = useState<LeadFilter>("all");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-
-  const sorted = useMemo(
-    () => [...leads].sort((a, b) => b.t - a.t),
-    [leads],
+  const [importing, setImporting] = useState(false);
+  const [calling, setCalling] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(
+    null,
   );
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const statusOf = (lead: LeadItem): LeadAiStatus =>
-    contacts?.[lead.id]?.status ?? "none";
+  const sorted = useMemo(() => [...leads].sort((a, b) => b.t - a.t), [leads]);
+
+  const isContacted = (lead: LeadItem): boolean =>
+    Boolean(lead.call && CONTACTED.has(lead.call.status));
 
   const counts = useMemo(() => {
     let contacted = 0;
     let booked = 0;
     for (const lead of sorted) {
-      const status = statusOf(lead);
-      if (status !== "none") contacted++;
-      if (status === "booked") booked++;
+      if (isContacted(lead)) contacted++;
+      if (lead.call?.status === "booked" || lead.call?.status === "transferred") {
+        booked++;
+      }
     }
-    return { total: sorted.length, contacted, booked, pending: sorted.length - contacted };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contacts, sorted]);
+    return { total: sorted.length, contacted, booked, pending: sorted.length - contacted };
+  }, [sorted]);
 
   const filtered = useMemo(
     () =>
       sorted.filter((lead) => {
         if (filter === "all") return true;
-        const contacted = statusOf(lead) !== "none";
-        return filter === "contacted" ? contacted : !contacted;
+        return filter === "contacted" ? isContacted(lead) : !isContacted(lead);
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }),
-    [filter, sorted, contacts],
+    [filter, sorted],
   );
 
   const shown = filtered.slice(0, visibleCount);
   const remaining = filtered.length - shown.length;
+
+  const callable = sorted.filter((lead) => lead.ph && !lead.call);
+
+  async function handleFile(file: File | null) {
+    if (!file || importing) return;
+    setImporting(true);
+    setNotice(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/ops/leads/import", {
+        method: "POST",
+        body: form,
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        imported?: number;
+        skipped?: number;
+        usedAi?: boolean;
+      };
+      if (!res.ok || !json.ok) {
+        setNotice({
+          text: json.error || "Não foi possível importar a planilha.",
+          error: true,
+        });
+        return;
+      }
+      setNotice({
+        text: `${json.imported} lead(s) importado(s)${
+          json.skipped ? ` · ${json.skipped} ignorado(s)` : ""
+        }${json.usedAi ? " · colunas lidas pela IA" : ""}.`,
+        error: false,
+      });
+      await onRefresh?.();
+    } catch {
+      setNotice({ text: "Erro de conexão ao importar.", error: true });
+    } finally {
+      setImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function handleCall(ids: string[]) {
+    if (!ids.length || calling) return;
+    setCalling(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/ops/leads/call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        started?: string[];
+        failed?: Array<{ id: string; error: string }>;
+      };
+      if (!res.ok || !json.ok) {
+        setNotice({
+          text: json.error || "Não foi possível iniciar a ligação.",
+          error: true,
+        });
+        return;
+      }
+      setNotice({
+        text: `${json.started?.length || 0} ligação(ões) na fila.`,
+        error: false,
+      });
+      await onRefresh?.();
+    } catch {
+      setNotice({ text: "Erro de conexão ao ligar.", error: true });
+    } finally {
+      setCalling(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -119,7 +196,7 @@ export function LeadsView({ leads, contacts }: LeadsViewProps) {
           </div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--nl-fill)]/20 border border-[var(--nl-primary)]/40 text-[var(--nl-bright)] nl-label">
             <UserPlus className="w-3 h-3" aria-hidden="true" />
-            Gmail
+            Gmail + planilha
           </span>
         </div>
         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--nl-border)]/60">
@@ -128,6 +205,46 @@ export function LeadsView({ leads, contacts }: LeadsViewProps) {
           <HeroStat label="Agendaram" value={counts.booked} />
         </div>
       </GlassHero>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".csv,.tsv,.txt,.xlsx,.xls"
+        className="hidden"
+        onChange={(e) => void handleFile(e.target.files?.[0] || null)}
+      />
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={importing}
+          onClick={() => fileRef.current?.click()}
+          className="nl-btn-soft min-h-[44px] disabled:opacity-60"
+        >
+          {importing ? "Lendo planilha…" : "Importar planilha"}
+        </button>
+        <button
+          type="button"
+          disabled={calling || callable.length === 0}
+          onClick={() => void handleCall(callable.map((lead) => lead.id))}
+          className="nl-btn-primary min-h-[44px] text-[11px] disabled:opacity-50"
+        >
+          {calling ? "Iniciando…" : `Iniciar ligações (${callable.length})`}
+        </button>
+      </div>
+
+      {notice ? (
+        <p
+          role="status"
+          className={`nl-body-sm rounded-2xl px-3.5 py-2.5 border ${
+            notice.error
+              ? "text-[var(--nl-danger-text)] bg-[#d93636]/10 border-[#d93636]/30"
+              : "text-[var(--nl-success-text)] bg-[#1f9d5a]/10 border-[#1f9d5a]/30"
+          }`}
+        >
+          {notice.text}
+        </p>
+      ) : null}
 
       <Segmented
         options={[
@@ -152,8 +269,8 @@ export function LeadsView({ leads, contacts }: LeadsViewProps) {
       ) : (
         <section className="flex flex-col gap-2.5" aria-label="Lista de leads">
           {shown.map((lead) => {
-            const status = statusOf(lead);
-            const meta = AI_STATUS_META[status];
+            const call = lead.call;
+            const meta = call ? CALL_STATUS_META[call.status] : null;
             return (
               <article
                 key={lead.id}
@@ -162,9 +279,7 @@ export function LeadsView({ leads, contacts }: LeadsViewProps) {
                 <header className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex flex-col gap-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <SolidChip hex="#0EC0E0">
-                        {lead.who || "Gmail"}
-                      </SolidChip>
+                      <SolidChip hex="#0EC0E0">{lead.who || "Gmail"}</SolidChip>
                       <span className="nl-mono text-[var(--nl-muted)] tabular-nums">
                         {leadDay(lead.t)}
                       </span>
@@ -173,7 +288,9 @@ export function LeadsView({ leads, contacts }: LeadsViewProps) {
                       {lead.cu}
                     </h2>
                   </div>
-                  <SolidChip hex={meta.hex}>{meta.label}</SolidChip>
+                  <SolidChip hex={meta?.hex || "#64748B"}>
+                    {meta?.label || "Aguardando IA"}
+                  </SolidChip>
                 </header>
 
                 {lead.d ? (
@@ -183,12 +300,23 @@ export function LeadsView({ leads, contacts }: LeadsViewProps) {
                 ) : null}
 
                 <footer className="pt-2 border-t border-[var(--nl-border)]/60 flex items-center justify-between gap-2">
-                  <span className="nl-label text-[var(--nl-muted)] truncate">
-                    Chegou em {leadDay(lead.t)}
+                  <span className="nl-label text-[var(--nl-muted)] truncate tabular-nums">
+                    {lead.ph || "Sem telefone"}
                   </span>
-                  <span className="nl-label text-[var(--nl-muted)] whitespace-nowrap">
-                    IA ainda não integrada
-                  </span>
+                  {lead.ph ? (
+                    <button
+                      type="button"
+                      disabled={calling || Boolean(call)}
+                      onClick={() => void handleCall([lead.id])}
+                      className="nl-btn-soft min-h-[36px] px-3 disabled:opacity-50"
+                    >
+                      {call ? CALL_STATUS_META[call.status].label : "Iniciar ligação"}
+                    </button>
+                  ) : (
+                    <span className="nl-label text-[var(--nl-muted)] whitespace-nowrap">
+                      Sem telefone
+                    </span>
+                  )}
                 </footer>
               </article>
             );

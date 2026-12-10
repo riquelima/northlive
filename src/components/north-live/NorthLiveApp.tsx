@@ -1121,7 +1121,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                       ) : null}
 
                       {isAdmin && tab === "lead" ? (
-                        <LeadsView leads={data.LD} />
+                        <LeadsView leads={data.LD} onRefresh={() => fetchLive(false)} />
                       ) : null}
                     </>
                   ) : screen === "settings" ? (

@@ -67,6 +67,23 @@ export interface ParsedBooking {
   pm: string; // Payment Method
 }
 
+export type LeadCallStatus =
+  | "queued"
+  | "calling"
+  | "answered"
+  | "transferred"
+  | "booked"
+  | "declined"
+  | "no_answer"
+  | "failed";
+
+export interface LeadCallInfo {
+  status: LeadCallStatus;
+  at: number;
+  sid?: string;
+  note?: string;
+}
+
 export interface ParsedMessage {
   id: string;
   t: number; // Timestamp ms
@@ -84,6 +101,8 @@ export interface ParsedMessage {
   bk?: ParsedBooking;
   full?: number;
   pv?: number;
+  ph?: string; // Customer phone in E.164 when the source carries one
+  call?: LeadCallInfo;
 }
 
 export interface ScheduledBooking {
@@ -142,6 +161,8 @@ export interface LeadItem {
   who: string; // Source, e.g. Thumbtack
   d: string; // Summary of what the lead asked for
   s: string; // Original subject
+  ph?: string; // Customer phone in E.164
+  call?: LeadCallInfo;
 }
 
 export interface ProviderProgress {
