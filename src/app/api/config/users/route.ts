@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/server/auth";
 import { getServerSession } from "@/lib/server/auth";
+import { saveState, withActivity } from "@/lib/server/store";
 import {
   deleteManagedUser,
   deletePushSubscription,
@@ -14,6 +15,10 @@ const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function toPublic(users: Awaited<ReturnType<typeof loadManagedUsers>>): ManagedUserPublic[] {
   return users.map((u) => ({ email: u.email, role: u.role, createdAt: u.createdAt }));
+}
+
+function actorEmail(session: { email: string } | null): string {
+  return session?.email || "sistema";
 }
 
 async function requireAdmin(): Promise<boolean> {
@@ -72,6 +77,10 @@ export async function POST(request: Request) {
     role: "admin",
     createdAt: Date.now(),
   });
+  const actor = actorEmail(await getServerSession());
+  await saveState((cur) =>
+    withActivity(cur, actor, "usuario_criado", email),
+  ).catch(() => undefined);
 
   return NextResponse.json({ ok: true, users: toPublic(await loadManagedUsers()) });
 }
@@ -92,6 +101,10 @@ export async function DELETE(request: Request) {
   }
 
   await deleteManagedUser(email);
+  const actor = actorEmail(await getServerSession());
+  await saveState((cur) =>
+    withActivity(cur, actor, "usuario_removido", email),
+  ).catch(() => undefined);
   const subs = await loadPushSubscriptions();
   await Promise.all(
     subs

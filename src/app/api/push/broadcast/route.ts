@@ -5,7 +5,7 @@ import type { ParsedMessage } from "@/lib/north-live/types";
 import { getServerSession } from "@/lib/server/auth";
 import { dispatchPushNotifications } from "@/lib/server/push";
 import { emitRealtimeEvent } from "@/lib/server/realtime";
-import { saveState } from "@/lib/server/store";
+import { saveState, withActivity } from "@/lib/server/store";
 import { sendWhatsAppGroupMessage } from "@/lib/server/uazapi";
 
 export async function POST(request: Request) {
@@ -52,13 +52,20 @@ export async function POST(request: Request) {
       who: session.email,
     };
 
-    await saveState((cur) => ({
-      ...cur,
-      messages: {
-        ...cur.messages,
-        [noticeId]: noticeMsg,
-      },
-    }));
+    await saveState((cur) =>
+      withActivity(
+        {
+          ...cur,
+          messages: {
+            ...cur.messages,
+            [noticeId]: noticeMsg,
+          },
+        },
+        session.email,
+        "aviso_enviado",
+        title,
+      ),
+    );
 
     emitRealtimeEvent("alert", title);
 

@@ -27,9 +27,12 @@ import {
   faClock,
   faCommentDots,
   faCreditCard,
+  faDownload,
+  faFileCsv,
   faEnvelope,
   faEye,
   faEyeSlash,
+  faFingerprint,
   faGear,
   faHourglassHalf,
   faLocationDot,
@@ -87,9 +90,12 @@ export const ChevronLeft = make(faChevronLeft);
 export const ChevronRight = make(faChevronRight);
 export const Clock = make(faClock);
 export const CreditCard = make(faCreditCard);
+export const Download = make(faDownload);
+export const FileCsv = make(faFileCsv);
 export const ExternalLink = make(faArrowUpRightFromSquare);
 export const Eye = make(faEye);
 export const EyeOff = make(faEyeSlash);
+export const Fingerprint = make(faFingerprint);
 export const Lock = make(faLock);
 export const LogOut = make(faRightFromBracket);
 export const Mail = make(faEnvelope);

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, UserPlus } from "./fa-icons";
+import { AlertTriangle, Share, UserPlus } from "./fa-icons";
+import { hapticSuccess } from "@/lib/client/haptics";
 import { etParts } from "@/lib/north-live/time";
 import type { LeadCallStatus, LeadItem } from "@/lib/north-live/types";
 import {
@@ -15,6 +16,7 @@ import {
 
 interface LeadsViewProps {
   leads: LeadItem[];
+  focusedId?: string | null;
   onRefresh?: () => Promise<void> | void;
 }
 
@@ -63,7 +65,7 @@ function leadDay(t: number): string {
   return `${String(p.d).padStart(2, "0")} ${MONTHS_PT[p.m - 1]}`;
 }
 
-export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
+export function LeadsView({ leads, focusedId, onRefresh }: LeadsViewProps) {
   const [filter, setFilter] = useState<LeadFilter>("all");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [importing, setImporting] = useState(false);
@@ -115,6 +117,23 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
     return () => window.clearInterval(timer);
   }, [hasActiveCall, onRefresh]);
 
+  useEffect(() => {
+    if (!focusedId) return;
+    setFilter("all");
+    const idx = sorted.findIndex((lead) => lead.id === focusedId);
+    if (idx >= 0) setVisibleCount(Math.max(PAGE_SIZE, idx + 1));
+    const t = window.setTimeout(() => {
+      document
+        .querySelectorAll<HTMLElement>("[data-lead-id]")
+        .forEach((el) => {
+          if (el.dataset.leadId === focusedId) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        });
+    }, 500);
+    return () => window.clearTimeout(t);
+  }, [focusedId, sorted]);
+
   const shown = filtered.slice(0, visibleCount);
   const remaining = filtered.length - shown.length;
 
@@ -160,6 +179,26 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
     }
   }
 
+  async function handleShare(lead: LeadItem) {
+    const text = `${lead.cu}${lead.ph ? ` · ${lead.ph}` : ""}${lead.d ? ` · ${lead.d}` : ""}`;
+    const url = `${window.location.origin}/?tab=lead&lead=${encodeURIComponent(lead.id)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Lead North Live", text, url });
+        return;
+      }
+      throw new Error("no-share");
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        setNotice({ text: "Lead copiado para a área de transferência.", error: false });
+      } catch {
+        setNotice({ text: "Não foi possível compartilhar.", error: true });
+      }
+    }
+  }
+
   async function handleCall(ids: string[]) {
     if (!ids.length || calling) return;
     setCalling(true);
@@ -183,6 +222,7 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
         });
         return;
       }
+      hapticSuccess();
       setNotice({
         text: `${json.started?.length || 0} ligação(ões) na fila.`,
         error: false,
@@ -289,7 +329,10 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
             return (
               <article
                 key={lead.id}
-                className="nl-glass-card p-4 flex flex-col gap-2.5"
+                data-lead-id={lead.id}
+                className={`nl-glass-card p-4 flex flex-col gap-2.5 ${
+                  focusedId === lead.id ? "ring-2 ring-[var(--nl-primary)]" : ""
+                }`}
               >
                 <header className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex flex-col gap-1">
@@ -318,6 +361,15 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
                   <span className="nl-label text-[var(--nl-muted)] truncate tabular-nums">
                     {lead.ph || "Sem telefone"}
                   </span>
+                  <span className="flex items-center gap-1.5 flex-none">
+                    <button
+                      type="button"
+                      aria-label={`Compartilhar ${lead.cu}`}
+                      onClick={() => void handleShare(lead)}
+                      className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--nl-soft)] nl-press"
+                    >
+                      <Share className="w-4 h-4" aria-hidden="true" />
+                    </button>
                   {lead.ph ? (
                     <button
                       type="button"
@@ -332,6 +384,7 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
                       Sem telefone
                     </span>
                   )}
+                  </span>
                 </footer>
               </article>
             );

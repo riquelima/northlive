@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { createClient } from "@supabase/supabase-js";
 import {
   AlertTriangle,
@@ -11,6 +12,7 @@ import {
   CalendarDays,
   CalendarRange,
   RefreshCw,
+  Search,
   Settings,
   UserPlus,
   X,
@@ -27,6 +29,18 @@ import {
 } from "@/lib/client/push-client";
 import { playNavClickSound, primeNavAudio } from "@/lib/client/ui-sound";
 import { useSwipeBack } from "@/lib/client/use-swipe-back";
+import { useTabSwipe } from "@/lib/client/use-tab-swipe";
+import {
+  installClientErrorCapture,
+  recordClientError,
+  recordPerf,
+} from "@/lib/client/app-health";
+import {
+  enqueueOperation,
+  flushOperationQueue,
+} from "@/lib/client/offline-queue";
+import { hapticCancel, hapticSuccess } from "@/lib/client/haptics";
+import { applyPwaUpdate, initPwaUpdates } from "@/lib/client/pwa-update";
 import { notificationCopyForAlert } from "@/lib/north-live/notification-copy";
 import {
   ALERT_KIND_META,
@@ -35,6 +49,7 @@ import {
 } from "@/lib/north-live/schedule-engine";
 import { etParts } from "@/lib/north-live/time";
 import type {
+  ActivityItem,
   AlertItem,
   BookingConfirmation,
   LeadItem,
@@ -44,19 +59,59 @@ import type {
   StatusEvent,
   UserSession,
 } from "@/lib/north-live/types";
-import { SettingsView } from "./SettingsView";
 import { AgendaView } from "./AgendaView";
-import { AlertsAndPaymentsView } from "./AlertsAndPaymentsView";
 import { BrandSparkleIcon, GoogleLogoIcon } from "./BrandLogo";
-import { FinancialHubView } from "./FinancialHubView";
-import { LeadsView } from "./LeadsView";
 import { LoginScreen } from "./LoginScreen";
 import { NotificationPromptBanner } from "./NotificationPromptBanner";
-import { QualityHubView } from "./QualityHubView";
+import {
+  GlobalSearch,
+  NotificationCenter,
+  type NotificationItem,
+} from "./AppOverlays";
 import { SplashLaunchScreen } from "./SplashLaunchScreen";
 import { TabErrorBoundary } from "./TabErrorBoundary";
-import { TeamsView } from "./TeamsView";
-import { WeekOverviewView } from "./WeekOverviewView";
+
+function TabSkeleton() {
+  return (
+    <div className="space-y-2.5" aria-busy="true">
+      {[1, 2, 3, 4].map((i) => (
+        <div
+          key={i}
+          className="h-24 rounded-[20px] bg-[var(--nl-surface)] border border-[var(--nl-border)] animate-pulse"
+        />
+      ))}
+    </div>
+  );
+}
+
+const WeekOverviewView = dynamic(() => import("./WeekOverviewView").then((m) => m.WeekOverviewView), {
+  ssr: false,
+  loading: TabSkeleton,
+});
+const AlertsAndPaymentsView = dynamic(
+  () => import("./AlertsAndPaymentsView").then((m) => m.AlertsAndPaymentsView),
+  { ssr: false, loading: TabSkeleton },
+);
+const FinancialHubView = dynamic(
+  () => import("./FinancialHubView").then((m) => m.FinancialHubView),
+  { ssr: false, loading: TabSkeleton },
+);
+const QualityHubView = dynamic(
+  () => import("./QualityHubView").then((m) => m.QualityHubView),
+  { ssr: false, loading: TabSkeleton },
+);
+const LeadsView = dynamic(() => import("./LeadsView").then((m) => m.LeadsView), {
+  ssr: false,
+  loading: TabSkeleton,
+});
+const SettingsView = dynamic(
+  () => import("./SettingsView").then((m) => m.SettingsView),
+  { ssr: false, loading: TabSkeleton },
+);
+const TeamsView = dynamic(() => import("./TeamsView").then((m) => m.TeamsView), {
+  ssr: false,
+  loading: TabSkeleton,
+});
 
 type TabId = "agenda" | "semana" | "alertas" | "pag" | "rev" | "lead";
 
@@ -89,6 +144,7 @@ interface LivePayload {
   paidManual: Record<string, ManualPaymentEntry>;
   hiddenBookings: Record<string, 1 | -1>;
   confirmations: Record<string, BookingConfirmation>;
+  activity?: ActivityItem[];
 }
 
 interface NorthLiveAppProps {
@@ -144,6 +200,20 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     isStandalone: false,
     permission: "unsupported",
   });
+
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [offlineSavedAt, setOfflineSavedAt] = useState<number | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [seenNotifs, setSeenNotifs] = useState<Record<string, 1>>({});
+  const [kbInset, setKbInset] = useState(0);
+  const [focusedLeadId, setFocusedLeadId] = useState<string | null>(null);
+  const [focusedBookingKey, setFocusedBookingKey] = useState<string | null>(null);
+
+  const perfStartRef = useRef<number>(typeof performance !== "undefined" ? performance.now() : 0);
+  const perfReadyRef = useRef(false);
+  const tabSwitchStartRef = useRef<number>(0);
+  const hasDataRef = useRef(false);
 
   const lastPollRef = useRef<number>(0);
   const mainScrollRef = useRef<HTMLElement | null>(null);
@@ -218,6 +288,25 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
           }
         }
 
+        hasDataRef.current = true;
+        if (!perfReadyRef.current) {
+          perfReadyRef.current = true;
+          recordPerf("primeiros-dados", performance.now() - perfStartRef.current);
+        }
+        try {
+          const trimmed = {
+            ...json,
+            EV: (json.EV || []).slice(-400),
+            AL: (json.AL || []).slice(-300),
+          };
+          window.localStorage.setItem(
+            "nl_cache_v1",
+            JSON.stringify({ at: Date.now(), payload: trimmed }),
+          );
+        } catch {
+          /* cache is best-effort */
+        }
+        setOfflineSavedAt(null);
         setData(json);
         setSession((prev) =>
           prev && prev.email === json.user.email && prev.role === json.user.role
@@ -226,7 +315,21 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         );
         lastPollRef.current = Date.now();
       } catch {
-        /* retain last state on transient network error */
+        // Offline: fall back to the cached snapshot when we have nothing yet.
+        if (!hasDataRef.current) {
+          try {
+            const raw = window.localStorage.getItem("nl_cache_v1");
+            if (raw) {
+              const cached = JSON.parse(raw) as { at: number; payload: LivePayload };
+              hasDataRef.current = true;
+              setOfflineSavedAt(cached.at);
+              setData(cached.payload);
+              setSession(cached.payload.user);
+            }
+          } catch {
+            /* retain last state on transient network error */
+          }
+        }
       } finally {
         setLoading(false);
       }
@@ -358,6 +461,21 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
   useSwipeBack(goBack);
 
+  const tabOrder: TabId[] = session?.role === "team"
+    ? ["agenda", "semana", "alertas"]
+    : ["agenda", "semana", "alertas", "pag", "rev", "lead"];
+  useTabSwipe(
+    screen === "tabs" && !notifOpen && !searchOpen,
+    () => {
+      const i = tabOrder.indexOf(tab);
+      if (i >= 0 && i < tabOrder.length - 1) switchTab(tabOrder[i + 1]);
+    },
+    () => {
+      const i = tabOrder.indexOf(tab);
+      if (i > 0) switchTab(tabOrder[i - 1]);
+    },
+  );
+
   const openSettings = useCallback(() => {
     pushView();
     setNavDir("forward");
@@ -374,6 +492,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
 
   const switchTab = useCallback(
     (id: TabId) => {
+      tabSwitchStartRef.current = performance.now();
       if (id !== tab) pushView();
       const order: TabId[] = ["agenda", "semana", "alertas", "pag", "rev", "lead"];
       setNavDir(order.indexOf(id) >= order.indexOf(tab) ? "forward" : "back");
@@ -400,6 +519,16 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     const gmailParam = params.get("gmail");
     const gmailError = params.get("gmail_error");
     const tabParam = params.get("tab") as TabId | null;
+    const leadParam = params.get("lead");
+    const bookingParam = params.get("booking");
+    if (leadParam) {
+      setFocusedLeadId(leadParam);
+      if (sessionRole !== "team") setTab("lead");
+    }
+    if (bookingParam) {
+      setFocusedBookingKey(bookingParam);
+      setTab("agenda");
+    }
 
     if (
       tabParam &&
@@ -410,7 +539,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       setTab(tabParam);
     }
 
-    if (gmailParam || gmailError || tabParam) {
+    if (gmailParam || gmailError || tabParam || leadParam || bookingParam) {
       window.history.replaceState({}, "", window.location.pathname);
     }
 
@@ -488,8 +617,17 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         void fetchLive(false);
       } else if (ev.data?.type === "NL_NOTIFICATION_CLICK") {
         const urlStr = String(ev.data.url || "");
-        if (urlStr.includes("tab=pag")) setTab(sessionRole === "team" ? "agenda" : "pag");
+        const leadMatch = /lead=([^&]+)/.exec(urlStr);
+        const bookingMatch = /booking=([^&]+)/.exec(urlStr);
+        if (leadMatch) {
+          setFocusedLeadId(decodeURIComponent(leadMatch[1]));
+          setTab(sessionRole === "team" ? "alertas" : "lead");
+        } else if (bookingMatch) {
+          setFocusedBookingKey(decodeURIComponent(bookingMatch[1]));
+          setTab("agenda");
+        } else if (urlStr.includes("tab=pag")) setTab(sessionRole === "team" ? "agenda" : "pag");
         else if (urlStr.includes("tab=rev")) setTab(sessionRole === "team" ? "alertas" : "rev");
+        else if (urlStr.includes("tab=lead")) setTab(sessionRole === "team" ? "alertas" : "lead");
         else if (urlStr.includes("tab=agenda")) setTab("agenda");
         else setTab("alertas");
       }
@@ -537,6 +675,120 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     };
   }, [sessionEmail, sessionRole, data?.gmailConnected, syncing, fetchLive, pushToast]);
 
+  // Keep the last controls reachable when the software keyboard is open.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = window.requestAnimationFrame(() => {
+        const inset = Math.max(
+          0,
+          window.innerHeight - vv.height - vv.offsetTop,
+        );
+        const rounded = inset > 120 ? Math.round(inset) : 0;
+        setKbInset(rounded);
+        document.documentElement.style.setProperty(
+          "--kb-inset",
+          `${rounded}px`,
+        );
+      });
+    };
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    update();
+    return () => {
+      cancelAnimationFrame(raf);
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      document.documentElement.style.removeProperty("--kb-inset");
+    };
+  }, []);
+
+  // Measure tab switches and preload the other screens while idle.
+  const prevScreenRef = useRef<string>("agenda");
+  useEffect(() => {
+    const current = screen === "tabs" ? tab : screen;
+    if (prevScreenRef.current !== current) {
+      if (tabSwitchStartRef.current > 0) {
+        recordPerf(`troca:${current}`, performance.now() - tabSwitchStartRef.current);
+        tabSwitchStartRef.current = 0;
+      }
+      prevScreenRef.current = current;
+    }
+  }, [screen, tab]);
+
+  useEffect(() => {
+    if (!data) return;
+    const idle = window.requestIdleCallback?.bind(window);
+    const run = () => {
+      void import("./WeekOverviewView");
+      void import("./AlertsAndPaymentsView");
+      void import("./FinancialHubView");
+      void import("./QualityHubView");
+      void import("./LeadsView");
+      void import("./SettingsView");
+      void import("./TeamsView");
+    };
+    if (idle) {
+      const id = idle(run, { timeout: 4000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(run, 1500);
+    return () => window.clearTimeout(t);
+  }, [data]);
+
+  // Capture unexpected errors, check for a new app version and flush the
+  // offline queue whenever connectivity returns.
+  useEffect(() => {
+    const onChunkError = (event: ErrorEvent) => {
+      const message = String(event.message || "");
+      if (
+        /Failed to find Server Action|ChunkLoadError|Loading chunk/i.test(
+          message,
+        )
+      ) {
+        const last = Number(
+          window.sessionStorage.getItem("nl_chunk_reload_at") || 0,
+        );
+        if (Date.now() - last > 60_000) {
+          window.sessionStorage.setItem(
+            "nl_chunk_reload_at",
+            String(Date.now()),
+          );
+          setUpdateAvailable(true);
+        }
+      }
+    };
+    window.addEventListener("error", onChunkError);
+    const uninstall = installClientErrorCapture();
+    const stopUpdates = initPwaUpdates(() => setUpdateAvailable(true));
+    const flush = () => {
+      void flushOperationQueue().then((sent) => {
+        if (sent > 0) void fetchLive(false);
+      });
+    };
+    flush();
+    window.addEventListener("online", flush);
+    return () => {
+      uninstall();
+      stopUpdates();
+      window.removeEventListener("online", flush);
+      window.removeEventListener("error", onChunkError);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("nl_notif_seen");
+      if (raw) setSeenNotifs(JSON.parse(raw) as Record<string, 1>);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const todayParts = etParts(nowMs);
 
   useEffect(() => {
@@ -558,11 +810,48 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     return { alertBadgeCount: aCount, payBadgeCount: pCount };
   }, [data, dismissedAlerts, todayParts.key]);
 
+  const pendingLeadBadge = useMemo(() => {
+    if (!data || session?.role !== "admin") return 0;
+    return (data.LD || []).filter(
+      (lead) =>
+        etParts(lead.t).key === todayParts.key &&
+        !lead.call &&
+        !seenNotifs[lead.id],
+    ).length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, seenNotifs, todayParts.key]);
+
   useEffect(() => {
     if (!data) return;
-    const badgeTotal = session?.role === "team" ? alertBadgeCount : alertBadgeCount + payBadgeCount;
+    const badgeTotal =
+      (session?.role === "team" ? alertBadgeCount : alertBadgeCount + payBadgeCount) +
+      pendingLeadBadge;
     syncAppBadge(badgeTotal);
-  }, [data, session?.role, alertBadgeCount, payBadgeCount]);
+  }, [data, session?.role, alertBadgeCount, payBadgeCount, pendingLeadBadge]);
+
+  // Opening the Leads tab clears its badge, like opening an alert does.
+  useEffect(() => {
+    if (screen !== "tabs" || tab !== "lead" || !data) return;
+    const todayKey = todayParts.key;
+    const fresh = (data.LD || []).filter(
+      (lead) => etParts(lead.t).key === todayKey && !seenNotifs[lead.id],
+    );
+    if (!fresh.length) return;
+    setSeenNotifs((prev) => {
+      const next: Record<string, 1> = { ...prev };
+      for (const lead of fresh) next[lead.id] = 1;
+      try {
+        window.localStorage.setItem(
+          "nl_notif_seen",
+          JSON.stringify(Object.keys(next).slice(-400)),
+        );
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, tab, data]);
 
   useEffect(() => {
     if (session?.role === "team" && (tab === "pag" || tab === "rev" || tab === "lead")) {
@@ -607,32 +896,75 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
   );
 
   async function handleSaveManualPay(key: string, entry: ManualPaymentEntry | null) {
-    const res = await fetch("/api/ops/pay", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key, entry }),
+    hapticSuccess();
+    setData((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev.paidManual };
+      if (entry) next[key] = entry;
+      else delete next[key];
+      return { ...prev, paidManual: next };
     });
-    if (res.ok) {
-      const json = (await res.json()) as {
-        paidManual: Record<string, ManualPaymentEntry>;
-      };
-      setData((prev) => (prev ? { ...prev, paidManual: json.paidManual } : prev));
+    try {
+      const res = await fetch("/api/ops/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, entry }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          paidManual: Record<string, ManualPaymentEntry>;
+        };
+        setData((prev) => (prev ? { ...prev, paidManual: json.paidManual } : prev));
+      } else {
+        void fetchLive(false);
+      }
+    } catch {
+      enqueueOperation({ url: "/api/ops/pay", body: { key, entry }, label: "pagamento" });
+      pushToast({
+        id: `queue-pay-${Date.now()}`,
+        title: "Sem conexão",
+        body: "O pagamento ficou guardado e será enviado quando a internet voltar.",
+        color: "#E2701A",
+        targetTab: "pag",
+      });
     }
   }
 
   async function handleToggleHide(key: string, hide: boolean) {
-    const res = await fetch("/api/ops/hide", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key, hide }),
+    hapticSuccess();
+    setData((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev.hiddenBookings };
+      if (hide) next[key] = 1;
+      else if (next[key] === 1) delete next[key];
+      else next[key] = -1;
+      return { ...prev, hiddenBookings: next };
     });
-    if (res.ok) {
-      const json = (await res.json()) as {
-        hiddenBookings: Record<string, 1 | -1>;
-      };
-      setData((prev) =>
-        prev ? { ...prev, hiddenBookings: json.hiddenBookings } : prev,
-      );
+    try {
+      const res = await fetch("/api/ops/hide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, hide }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          hiddenBookings: Record<string, 1 | -1>;
+        };
+        setData((prev) =>
+          prev ? { ...prev, hiddenBookings: json.hiddenBookings } : prev,
+        );
+      } else {
+        void fetchLive(false);
+      }
+    } catch {
+      enqueueOperation({ url: "/api/ops/hide", body: { key, hide }, label: "visibilidade" });
+      pushToast({
+        id: `queue-hide-${Date.now()}`,
+        title: "Sem conexão",
+        body: "A alteração ficou guardada e será enviada quando a internet voltar.",
+        color: "#E2701A",
+        targetTab: "agenda",
+      });
     }
   }
 
@@ -651,13 +983,32 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         at: Date.now(),
       };
     }
+    if (status === "confirmed") hapticSuccess();
+    if (status === "cancelled") hapticCancel();
     setData((prev) => (prev ? { ...prev, confirmations: optimistic } : prev));
 
-    const res = await fetch("/api/ops/confirm", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key, status }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/ops/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, status }),
+      });
+    } catch {
+      enqueueOperation({
+        url: "/api/ops/confirm",
+        body: { key, status },
+        label: "confirmação",
+      });
+      pushToast({
+        id: `queue-confirm-${Date.now()}`,
+        title: "Sem conexão",
+        body: "A confirmação ficou guardada e será enviada quando a internet voltar.",
+        color: "#E2701A",
+        targetTab: "agenda",
+      });
+      return;
+    }
     if (!res.ok) {
       setData((prev) => (prev ? { ...prev, confirmations: previous } : prev));
       pushToast({
@@ -784,13 +1135,104 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     };
   }
 
+  const notificationItems = useMemo<NotificationItem[]>(() => {
+    if (!data) return [];
+    const items: NotificationItem[] = [];
+    const cutoff = nowMs - 7 * 86_400_000;
+    for (const a of data.AL) {
+      if (a.t < cutoff) continue;
+      const meta = ALERT_KIND_META[a.k];
+      if (!meta) continue;
+      const booking = Object.values(data.O).find(
+        (o) => (a.b && o.id === a.b) || o.k === a.id,
+      );
+      items.push({
+        id: a.id,
+        kind: meta.tab === "p" ? "payment" : "alert",
+        title: a.cu || meta.label,
+        detail: a.d || meta.label,
+        at: a.t,
+        tab:
+          meta.tab === "p"
+            ? (session?.role === "admin")
+              ? "pag"
+              : "agenda"
+            : meta.tab === "r"
+              ? (session?.role === "admin")
+                ? "rev"
+                : "alertas"
+              : "alertas",
+        bookingKey: booking?.k,
+        hex: meta.hex,
+      });
+    }
+    for (const lead of data.LD || []) {
+      if (lead.t < cutoff) continue;
+      items.push({
+        id: lead.id,
+        kind: "lead",
+        title: lead.cu,
+        detail: lead.d || "Novo lead",
+        at: lead.t,
+        tab: session?.role === "admin" ? "lead" : "alertas",
+        leadId: lead.id,
+        hex: "#0EC0E0",
+      });
+    }
+    return items.sort((a, b) => b.at - a.at).slice(0, 80);
+  }, [data, session?.role, nowMs]);
+
+  const unseenNotifCount = useMemo(
+    () => notificationItems.filter((item) => !seenNotifs[item.id]).length,
+    [notificationItems, seenNotifs],
+  );
+
+  const markAllNotifsSeen = useCallback(() => {
+    setSeenNotifs((prev) => {
+      const next = { ...prev };
+      for (const item of notificationItems) next[item.id] = 1;
+      const keys = Object.keys(next).slice(-400);
+      const trimmed = Object.fromEntries(keys.map((k) => [k, 1 as const]));
+      try {
+        window.localStorage.setItem("nl_notif_seen", JSON.stringify(keys));
+      } catch {
+        /* ignore */
+      }
+      return trimmed;
+    });
+  }, [notificationItems]);
+
+  const openNotification = useCallback(
+    (item: NotificationItem) => {
+      setSeenNotifs((prev) => {
+        const next: Record<string, 1> = { ...prev, [item.id]: 1 };
+        try {
+          window.localStorage.setItem("nl_notif_seen", JSON.stringify(Object.keys(next).slice(-400)));
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+      setNotifOpen(false);
+      if (item.leadId) setFocusedLeadId(item.leadId);
+      if (item.bookingKey) {
+        setFocusedBookingKey(item.bookingKey);
+        const booking = data ? data.O[item.bookingKey] : undefined;
+        if (booking) setSelectedDay(booking.day);
+      }
+      switchTab(item.tab === "lead" && session?.role !== "admin" ? "alertas" : item.tab);
+      mainScrollRef.current?.scrollTo({ top: 0 });
+    },
+    [data, session?.role, switchTab],
+  );
+
   const handleSplashComplete = useCallback(() => {
     setSplashActive(false);
   }, []);
 
   if (splashActive) {
     return (
-      <SplashLaunchScreen durationMs={3000} onComplete={handleSplashComplete} />
+      <SplashLaunchScreen durationMs={1200} onComplete={handleSplashComplete} />
     );
   }
 
@@ -804,7 +1246,14 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
           setScreen("tabs");
           setNavDir("forward");
           setLoading(true);
-          setSplashActive(true);
+          try {
+            if (!window.sessionStorage.getItem("nl_splash_seen")) {
+              window.sessionStorage.setItem("nl_splash_seen", "1");
+              setSplashActive(true);
+            }
+          } catch {
+            setSplashActive(true);
+          }
           void fetchLive(true);
         }}
       />
@@ -848,6 +1297,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     <img
                       src="/brand/north-cleaning-atl-logo.webp"
                       alt="North Cleaning ATL"
+                      width={400}
+                      height={188}
                       className="h-5 w-auto object-contain"
                     />
                     <div className="flex items-center gap-1.5 mt-0.5">
@@ -862,6 +1313,27 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                 </div>
 
                 <div className="flex items-center gap-2 flex-none">
+                  <button
+                    type="button"
+                    onClick={() => setSearchOpen(true)}
+                    aria-label="Buscar no app"
+                    className="nl-icon-btn"
+                  >
+                    <Search className="w-[19px] h-[19px]" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(true)}
+                    aria-label="Abrir notificações"
+                    className="nl-icon-btn relative"
+                  >
+                    <Bell className="w-[19px] h-[19px]" aria-hidden="true" />
+                    {unseenNotifCount > 0 ? (
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#d93636] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                        {unseenNotifCount > 9 ? "9+" : unseenNotifCount}
+                      </span>
+                    ) : null}
+                  </button>
                   <button
                     type="button"
                     onClick={openSettings}
@@ -886,6 +1358,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
           onTouchEnd={handlePullEnd}
           onTouchCancel={handlePullCancel}
           className={`nl-main-scroll relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-x-none overscroll-y-contain nl-scroll-region px-4 pb-6 ${screen === "tabs" ? "pt-4" : "pt-0"}`}
+          style={{ paddingBottom: `calc(24px + ${kbInset}px)` }}
         >
           <div
             aria-hidden="true"
@@ -980,6 +1453,44 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
               </div>
             ) : null}
 
+            {updateAvailable ? (
+              <div className="nl-glass-card px-4 py-3 flex items-center justify-between gap-3">
+                <span className="nl-body-sm text-[var(--nl-ink)] font-semibold">
+                  Nova versão disponível — Recarregar
+                </span>
+                <span className="flex items-center gap-2 flex-none">
+                  <button
+                    type="button"
+                    onClick={() => setUpdateAvailable(false)}
+                    className="min-h-[36px] px-3 rounded-full nl-label text-[var(--nl-muted)] nl-press"
+                  >
+                    Depois
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void applyPwaUpdate()}
+                    className="nl-btn-primary min-h-[36px] px-3 text-[11px]"
+                  >
+                    Recarregar
+                  </button>
+                </span>
+              </div>
+            ) : null}
+
+            {offlineSavedAt ? (
+              <div className="rounded-[20px] bg-[#e2701a]/10 border border-[#e2701a]/30 text-[var(--nl-warn-text)] px-3.5 py-2.5 text-xs font-medium flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 flex-none" aria-hidden="true" />
+                <span>
+                  Sem conexão — suas alterações serão salvas quando voltar. Dados de{" "}
+                  {new Date(offlineSavedAt).toLocaleTimeString("pt-BR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                  .
+                </span>
+              </div>
+            ) : null}
+
             {bannerError || data?.lastSyncError ? (
               <div className="rounded-[20px] bg-[#d93636]/10 border border-[#d93636]/30 text-[#ffb4ab] px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -1059,6 +1570,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                           onSaveManualPay={handleSaveManualPay}
                           onToggleHide={handleToggleHide}
                           onSetConfirmation={handleSetConfirmation}
+                          focusedKey={focusedBookingKey}
                         />
                       ) : null}
 
@@ -1107,6 +1619,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                           nowMs={nowMs}
                           onSaveManualPay={handleSaveManualPay}
                           onUpdateCommission={handleUpdateCommission}
+                          focusedKey={focusedBookingKey}
                         />
                       ) : null}
 
@@ -1121,7 +1634,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                       ) : null}
 
                       {isAdmin && tab === "lead" ? (
-                        <LeadsView leads={data.LD} onRefresh={() => fetchLive(false)} />
+                        <LeadsView
+                          leads={data.LD}
+                          focusedId={focusedLeadId}
+                          onRefresh={() => fetchLive(false)}
+                        />
                       ) : null}
                     </>
                   ) : screen === "settings" ? (
@@ -1138,6 +1655,8 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                       onEnablePush={handleEnablePush}
                       onTestPush={handleTestPush}
                       onTriggerFullSync={() => triggerSync(true)}
+                      activity={data.activity || []}
+                      storageMode={data.storageMode}
                       onDisconnectGmail={handleDisconnectGmail}
                       onSaveRecurring={handleSaveRecurring}
                       onOpenTeams={openTeams}
@@ -1176,7 +1695,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                     { id: "alertas", label: "Alertas", Icon: Bell, badge: alertBadgeCount },
                     { id: "pag", label: "Caixa", Icon: Banknote, badge: payBadgeCount },
                     { id: "rev", label: "Qualidade", Icon: BadgeCheck, badge: 0 },
-                    { id: "lead", label: "Leads", Icon: UserPlus, badge: 0 },
+                    { id: "lead", label: "Leads", Icon: UserPlus, badge: pendingLeadBadge },
                   ] as const)
                 : ([
                     { id: "agenda", label: "Agenda", Icon: CalendarDays, badge: 0 },
@@ -1220,6 +1739,67 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
             </div>
           </nav>
         ) : null}
+
+        <NotificationCenter
+          open={notifOpen}
+          items={notificationItems}
+          seenIds={seenNotifs}
+          onClose={() => setNotifOpen(false)}
+          onOpen={openNotification}
+          onMarkAllSeen={markAllNotifsSeen}
+        />
+        <GlobalSearch
+          open={searchOpen}
+          bookings={
+            data
+              ? Object.values(data.O).map((o) => ({
+                  key: o.k,
+                  id: o.id,
+                  cu: o.cu || `Booking #${o.id}`,
+                  day: o.day,
+                  cleaners: (o.pr || []).join(", "),
+                }))
+              : []
+          }
+          leads={
+            data
+              ? (data.LD || []).map((l) => ({
+                  id: l.id,
+                  cu: l.cu,
+                  who: l.who,
+                  ph: l.ph,
+                }))
+              : []
+          }
+          alerts={
+            data
+              ? [...data.AL]
+                  .sort((a, b) => b.t - a.t)
+                  .slice(0, 120)
+                  .map((a) => ({
+                    id: a.id,
+                    title: a.cu || ALERT_KIND_META[a.k]?.label || "Alerta",
+                    detail: a.d || "",
+                  }))
+              : []
+          }
+          onClose={() => setSearchOpen(false)}
+          onPickBooking={(key, day) => {
+            setSearchOpen(false);
+            setSelectedDay(day);
+            setFocusedBookingKey(key);
+            switchTab("agenda");
+          }}
+          onPickLead={(id) => {
+            setSearchOpen(false);
+            setFocusedLeadId(id);
+            switchTab(isAdmin ? "lead" : "alertas");
+          }}
+          onPickAlert={() => {
+            setSearchOpen(false);
+            switchTab("alertas");
+          }}
+        />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -48,6 +48,7 @@ interface FinancialHubViewProps {
   nowMs: number;
   onSaveManualPay: (key: string, entry: ManualPaymentEntry | null) => Promise<void>;
   onUpdateCommission: (pct: number) => Promise<void>;
+  focusedKey?: string | null;
 }
 
 type FinView = "caixa" | "radar" | "folha";
@@ -85,6 +86,7 @@ export function FinancialHubView({
   nowMs,
   onSaveManualPay,
   onUpdateCommission,
+  focusedKey,
 }: FinancialHubViewProps) {
   const [view, setView] = useState<FinView>("caixa");
   const [payFilter, setPayFilter] = useState<PayFilter>("all");
@@ -180,6 +182,20 @@ export function FinancialHubView({
       setBusyKey(null);
     }
   }
+
+  useEffect(() => {
+    if (!focusedKey) return;
+    const t = window.setTimeout(() => {
+      document
+        .querySelectorAll<HTMLElement>("[data-booking-key]")
+        .forEach((el) => {
+          if (el.dataset.bookingKey === focusedKey) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        });
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [focusedKey, view]);
 
   const backToCaixa = (
     <div className="sticky top-0 z-20 -mx-4 -mt-4 px-4 pt-4 pb-2 nl-glass-header nl-subpage-header flex items-center gap-2">
@@ -485,7 +501,10 @@ export function FinancialHubView({
             return (
               <article
                 key={b.k}
-                className="nl-card p-4 flex items-center justify-between gap-3"
+                data-booking-key={b.k}
+                className={`nl-card p-4 flex items-center justify-between gap-3 ${
+                  focusedKey === b.k ? "ring-2 ring-[var(--nl-primary)]" : ""
+                }`}
               >
                 <div className="min-w-0 flex flex-col gap-0.5">
                   <h2 className="nl-title text-[var(--nl-ink)] break-words">

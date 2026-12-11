@@ -242,6 +242,14 @@ export interface BookingConfirmation {
   at: number;
 }
 
+export interface ActivityItem {
+  id: string;
+  at: number;
+  actor: string;
+  action: string;
+  detail: string;
+}
+
 export interface NorthLivePersistedState {
   gmailConnected: boolean;
   gmailEmail: string | null;
@@ -257,6 +265,7 @@ export interface NorthLivePersistedState {
   hiddenBookings: Record<string, 1 | -1>;
   confirmations: Record<string, BookingConfirmation>;
   commissionPct?: number;
+  activity?: ActivityItem[];
 }
 
 export interface UserSession {

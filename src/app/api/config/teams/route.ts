@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/server/auth";
-import { saveState } from "@/lib/server/store";
+import { saveState, withActivity } from "@/lib/server/store";
 
 export async function POST(request: Request) {
   const session = await getServerSession();
@@ -17,7 +17,9 @@ export async function POST(request: Request) {
       if (name && team) cleanMap[name] = team;
     }
 
-    const updated = await saveState((cur) => ({ ...cur, teams: cleanMap }));
+    const updated = await saveState((cur) =>
+      withActivity({ ...cur, teams: cleanMap }, session.email, "equipes", `${Object.keys(cleanMap).length} cleaners`),
+    );
     return NextResponse.json({ ok: true, teams: updated.teams });
   } catch {
     return NextResponse.json({ error: "Erro ao salvar equipes." }, { status: 400 });

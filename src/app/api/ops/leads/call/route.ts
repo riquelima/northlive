@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/server/auth";
-import { loadState, saveState } from "@/lib/server/store";
+import { loadState, saveState, withActivity } from "@/lib/server/store";
 
 export const runtime = "nodejs";
 
@@ -139,7 +139,12 @@ export async function POST(request: Request) {
           call: { status: "queued", at, sid: item.sid, callSid: item.callSid },
         };
       }
-      return { ...cur, messages };
+      return withActivity(
+        { ...cur, messages },
+        session.email,
+        "ligacao_iniciada",
+        `${started.length} chamadas`,
+      );
     });
   }
 

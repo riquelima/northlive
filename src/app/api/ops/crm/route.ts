@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/server/auth";
-import { saveState } from "@/lib/server/store";
+import { saveState, withActivity } from "@/lib/server/store";
 
 export async function POST(request: Request) {
   const session = await getServerSession();
@@ -19,6 +19,12 @@ export async function POST(request: Request) {
       Number.isFinite(body.commissionPct)
     ) {
       updated.commissionPct = Math.max(10, Math.min(90, Math.round(body.commissionPct)));
+      return withActivity(
+        updated,
+        session.email,
+        "repasse",
+        `${updated.commissionPct}%`,
+      );
     }
     return updated;
   });

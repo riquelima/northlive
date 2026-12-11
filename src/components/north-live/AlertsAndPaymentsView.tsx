@@ -153,6 +153,7 @@ function SwipeableAlertCard({
 
   return (
     <div
+      data-no-tab-swipe="alert-card"
       style={{
         contentVisibility: "auto",
         containIntrinsicSize: "auto 120px",

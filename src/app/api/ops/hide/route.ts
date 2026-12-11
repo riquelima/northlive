@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/server/auth";
-import { saveState } from "@/lib/server/store";
+import { saveState, withActivity } from "@/lib/server/store";
 
 export async function POST(request: Request) {
   const session = await getServerSession();
@@ -24,7 +24,12 @@ export async function POST(request: Request) {
       } else {
         nextHid[key] = -1;
       }
-      return { ...cur, hiddenBookings: nextHid };
+      return withActivity(
+        { ...cur, hiddenBookings: nextHid },
+        session.email,
+        body.hide ? "ocultar" : "mostrar",
+        key,
+      );
     });
 
     return NextResponse.json({ ok: true, hiddenBookings: updated.hiddenBookings });

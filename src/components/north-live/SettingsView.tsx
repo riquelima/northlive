@@ -17,9 +17,19 @@ import {
 import type { PushClientCapabilities } from "@/lib/client/push-client";
 import { useSwipeBack } from "@/lib/client/use-swipe-back";
 import { formatTime, relativeWhen } from "@/lib/north-live/time";
-import type { ManagedUserPublic, RecurringRule } from "@/lib/north-live/types";
+import type {
+  ActivityItem,
+  ManagedUserPublic,
+  RecurringRule,
+} from "@/lib/north-live/types";
+import {
+  clearClientErrors,
+  getClientErrors,
+  getPerf,
+} from "@/lib/client/app-health";
 import { GoogleLogoIcon } from "./BrandLogo";
-import { Moon, Sun } from "./fa-icons";
+import { Download, FileCsv, Fingerprint, Moon, Sun } from "./fa-icons";
+import { isPasskeySupported, registerPasskey } from "@/lib/client/webauthn";
 import { GlassHero, ScreenTitle } from "./MobileUI";
 
 interface SettingsViewProps {
@@ -32,6 +42,8 @@ interface SettingsViewProps {
   lastSyncAt: number | null;
   pushCaps: PushClientCapabilities;
   recurring: RecurringRule[];
+  activity?: ActivityItem[];
+  storageMode?: string;
   onEnablePush: (forceNew?: boolean) => Promise<{ ok: boolean; error?: string }>;
   onTestPush: () => Promise<void>;
   onTriggerFullSync: () => Promise<void>;
@@ -63,6 +75,8 @@ export function SettingsView({
   lastSyncAt,
   pushCaps,
   recurring,
+  activity = [],
+  storageMode = "local",
   onEnablePush,
   onTestPush,
   onTriggerFullSync,
@@ -82,6 +96,17 @@ export function SettingsView({
   const [newTime, setNewTime] = useState("09:00");
   const [pwaHintDismissed, setPwaHintDismissed] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [textLarge, setTextLarge] = useState(false);
+  const [appVersion, setAppVersion] = useState<string>("—");
+  const [clientErrors, setClientErrors] = useState(getClientErrors());
+  const [perfEntries, setPerfEntries] = useState(getPerf());
+  const [passkeyCount, setPasskeyCount] = useState<number | null>(null);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    | { kind: "disconnect" }
+    | { kind: "recurring"; rule: RecurringRule }
+    | null
+  >(null);
   useSwipeBack(() => setView("main"), { enabled: view === "users" });
 
   const [managedUsers, setManagedUsers] = useState<ManagedUserPublic[]>([]);
@@ -111,9 +136,48 @@ export function SettingsView({
     }
     try {
       window.localStorage.setItem("nl_theme", next);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      meta?.setAttribute("content", next === "light" ? "#F4FAFD" : "#031E29");
     } catch {
       // Ignore storage restrictions.
     }
+  }
+
+  function applyTextSize(large: boolean) {
+    setTextLarge(large);
+    document.documentElement.classList.toggle("nl-text-large", large);
+    try {
+      window.localStorage.setItem("nl_text_size", large ? "large" : "normal");
+    } catch {
+      // Ignore storage restrictions.
+    }
+  }
+
+  useEffect(() => {
+    setTextLarge(document.documentElement.classList.contains("nl-text-large"));
+    setClientErrors(getClientErrors());
+    setPerfEntries(getPerf());
+    fetch("/api/auth/webauthn/credentials", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.credentials) setPasskeyCount(j.credentials.length);
+      })
+      .catch(() => undefined);
+    fetch("/api/version", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.version) setAppVersion(String(j.version));
+      })
+      .catch(() => undefined);
+  }, []);
+
+  function downloadExport(format: "json" | "csv") {
+    const a = document.createElement("a");
+    a.href = format === "csv" ? "/api/ops/export?format=csv" : "/api/ops/export";
+    a.download = format === "csv" ? "north-live-leads.csv" : "north-live-backup.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   useEffect(() => {
@@ -446,16 +510,7 @@ export function SettingsView({
               <button
                 type="button"
                 disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await onDisconnectGmail();
-                    setFeedbackIsError(false);
-                    setFeedback("Gmail desconectado.");
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                onClick={() => setConfirmAction({ kind: "disconnect" })}
                 className="min-h-[44px] rounded-full bg-[#d93636]/15 border border-[#d93636]/35 text-[var(--nl-danger-text)] nl-label nl-press disabled:opacity-60"
               >
                 Desconectar
@@ -518,6 +573,33 @@ export function SettingsView({
           </button>
         </div>
 
+        <div className="nl-row flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="nl-title">Texto grande</h3>
+            <p className="nl-body-sm text-[var(--nl-muted)]">
+              Letras maiores, mais fáceis de ler
+            </p>
+          </div>
+          <div className="grid grid-cols-2 nl-seg flex-none" role="group" aria-label="Tamanho do texto">
+            <button
+              type="button"
+              aria-pressed={!textLarge}
+              onClick={() => applyTextSize(false)}
+              className="nl-seg-btn min-w-[52px]"
+            >
+              Normal
+            </button>
+            <button
+              type="button"
+              aria-pressed={textLarge}
+              onClick={() => applyTextSize(true)}
+              className="nl-seg-btn min-w-[52px]"
+            >
+              Grande
+            </button>
+          </div>
+        </div>
+
         {isAdmin ? (
           <button
             type="button"
@@ -576,6 +658,72 @@ export function SettingsView({
           </button>
         ) : null}
       </section>
+
+      {/* Face ID / fingerprint */}
+      {isAdmin && isPasskeySupported() ? (
+        <section className="nl-card p-4 flex flex-col gap-2.5" aria-label="Face ID">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Fingerprint className="w-4 h-4 text-[var(--nl-bright)] flex-none" aria-hidden="true" />
+              <h3 className="nl-title">Face ID / impressão digital</h3>
+            </div>
+            <span className="nl-label text-[var(--nl-muted)] whitespace-nowrap">
+              {passkeyCount === null
+                ? "…"
+                : passkeyCount > 0
+                  ? `${passkeyCount} ativa(s)`
+                  : "Não ativado"}
+            </span>
+          </div>
+          <p className="nl-body-sm text-[var(--nl-muted)]">
+            Entre com um toque no Face ID depois de ativar neste aparelho.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={bioBusy}
+              onClick={async () => {
+                setBioBusy(true);
+                setFeedback(null);
+                try {
+                  await registerPasskey();
+                  const res = await fetch("/api/auth/webauthn/credentials", { cache: "no-store" });
+                  const j = res.ok ? await res.json() : null;
+                  if (j?.credentials) setPasskeyCount(j.credentials.length);
+                  setFeedbackIsError(false);
+                  setFeedback("Face ID ativado neste aparelho.");
+                } catch (err) {
+                  setFeedbackIsError(true);
+                  setFeedback(err instanceof Error ? err.message : "Não foi possível ativar.");
+                } finally {
+                  setBioBusy(false);
+                }
+              }}
+              className="nl-btn-primary min-h-[44px] text-[11px] disabled:opacity-60"
+            >
+              {bioBusy ? "Aguardando…" : "Ativar Face ID"}
+            </button>
+            <button
+              type="button"
+              disabled={bioBusy || !passkeyCount}
+              onClick={async () => {
+                setBioBusy(true);
+                try {
+                  await fetch("/api/auth/webauthn/credentials", { method: "DELETE" });
+                  setPasskeyCount(0);
+                  setFeedbackIsError(false);
+                  setFeedback("Chaves biométricas removidas.");
+                } finally {
+                  setBioBusy(false);
+                }
+              }}
+              className="min-h-[44px] rounded-full bg-[#d93636]/15 border border-[#d93636]/35 text-[var(--nl-danger-text)] nl-label nl-press disabled:opacity-60"
+            >
+              Remover chaves
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {/* Push controls */}
       <section className="nl-card p-4 flex flex-col gap-2.5">
@@ -683,14 +831,7 @@ export function SettingsView({
                   type="button"
                   disabled={busy}
                   aria-label={`Remover ${rule.cu}`}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await onSaveRecurring(recurring.filter((r) => r.id !== rule.id));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  onClick={() => setConfirmAction({ kind: "recurring", rule })}
                   className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--nl-danger-text)] hover:bg-[#d93636]/10"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -760,6 +901,112 @@ export function SettingsView({
         </section>
       ) : null}
 
+      {/* Saude do app + backup + atividade */}
+      {isAdmin ? (
+        <section className="nl-card p-4 flex flex-col gap-3" aria-label="Saúde do aplicativo">
+          <h3 className="nl-title">Saúde do aplicativo</h3>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">Versão</span>
+              <b className="block nl-title tabular-nums mt-0.5">{appVersion}</b>
+            </div>
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">Armazenamento</span>
+              <b className="block nl-title mt-0.5">{storageMode === "supabase" ? "Nuvem" : "Local"}</b>
+            </div>
+            <div className="nl-kpi-tile">
+              <span className="nl-label text-[var(--nl-muted)]">Abertura</span>
+              <b className="block nl-title tabular-nums mt-0.5">
+                {perfEntries.find((p) => p.key === "primeiros-dados")
+                  ? `${perfEntries.find((p) => p.key === "primeiros-dados")?.ms} ms`
+                  : "—"}
+              </b>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="nl-body-sm text-[var(--nl-muted)]">
+              Última sincronização:{" "}
+              <b className="text-[var(--nl-ink)]">
+                {lastSyncAt ? relativeWhen(lastSyncAt) : "ainda não"}
+              </b>
+            </span>
+            <span className="nl-body-sm text-[var(--nl-muted)]">
+              Erros recentes: <b className="text-[var(--nl-ink)]">{clientErrors.length}</b>
+            </span>
+          </div>
+
+          {clientErrors.length ? (
+            <div className="flex flex-col gap-1.5">
+              {clientErrors.slice(0, 4).map((err, i) => (
+                <p
+                  key={`${err.at}-${i}`}
+                  className="nl-body-sm rounded-xl bg-[#d93636]/10 border border-[#d93636]/25 text-[var(--nl-danger-text)] px-3 py-2 break-words"
+                >
+                  {err.message}
+                </p>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  clearClientErrors();
+                  setClientErrors([]);
+                }}
+                className="nl-btn-soft min-h-[36px] self-start"
+              >
+                Limpar erros
+              </button>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => downloadExport("json")}
+              className="nl-btn-soft min-h-[44px]"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              Backup (JSON)
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadExport("csv")}
+              className="nl-btn-soft min-h-[44px]"
+            >
+              <FileCsv className="w-4 h-4" aria-hidden="true" />
+              Leads (CSV)
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {activity.length ? (
+        <section className="nl-card p-4 flex flex-col gap-2.5" aria-label="Atividade recente">
+          <h3 className="nl-title">Atividade recente</h3>
+          <ul className="flex flex-col gap-2">
+            {[...activity]
+              .sort((a, b) => b.at - a.at)
+              .slice(0, 10)
+              .map((item) => (
+                <li key={item.id} className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="nl-body-sm font-semibold text-[var(--nl-ink)] break-words">
+                      {item.action.replace(/_/g, " ")}
+                    </span>
+                    <span className="nl-body-sm block text-[var(--nl-muted)] break-words">
+                      {item.detail}
+                    </span>
+                    <span className="nl-label text-[var(--nl-muted)]">{item.actor}</span>
+                  </span>
+                  <time className="nl-mono text-[var(--nl-muted)] tabular-nums whitespace-nowrap">
+                    {relativeWhen(item.at)}
+                  </time>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ) : null}
+
       {feedback ? (
         <p
           className={`nl-body-sm text-center font-semibold ${
@@ -778,6 +1025,72 @@ export function SettingsView({
         <LogOut className="w-4 h-4" aria-hidden="true" />
         Sair da conta
       </button>
+
+      {confirmAction ? (
+        <div
+          className="nl-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-5"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmAction(null);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="settings-confirm-title"
+            className="nl-glass-dialog nl-dialog-in w-full max-w-[340px] p-5 flex flex-col gap-4"
+          >
+            <div>
+              <h2 id="settings-confirm-title" className="nl-headline text-[var(--nl-ink)]">
+                {confirmAction.kind === "disconnect"
+                  ? "Desconectar o Gmail?"
+                  : `Remover ${confirmAction.rule.cu}?`}
+              </h2>
+              <p className="nl-body-sm text-[var(--nl-muted)] mt-1">
+                {confirmAction.kind === "disconnect"
+                  ? "Os dados já sincronizados continuam no app, mas novas limpezas não vão chegar até reconectar."
+                  : "A recorrente fixa sai da agenda. Você pode adicionar de novo quando quiser."}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="nl-btn-soft min-h-[44px]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                autoFocus
+                disabled={busy}
+                onClick={async () => {
+                  const action = confirmAction;
+                  setConfirmAction(null);
+                  setBusy(true);
+                  try {
+                    if (action.kind === "disconnect") {
+                      await onDisconnectGmail();
+                      setFeedbackIsError(false);
+                      setFeedback("Gmail desconectado.");
+                    } else {
+                      await onSaveRecurring(
+                        recurring.filter((r) => r.id !== action.rule.id),
+                      );
+                      setFeedbackIsError(false);
+                      setFeedback("Recorrente removida.");
+                    }
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="min-h-[44px] rounded-full bg-[#d93636] text-white nl-label nl-press disabled:opacity-60"
+              >
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

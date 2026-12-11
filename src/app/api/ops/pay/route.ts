@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ManualPaymentEntry } from "@/lib/north-live/types";
 import { getServerSession } from "@/lib/server/auth";
-import { saveState } from "@/lib/server/store";
+import { saveState, withActivity } from "@/lib/server/store";
 
 export async function POST(request: Request) {
   const session = await getServerSession();
@@ -30,7 +30,12 @@ export async function POST(request: Request) {
       } else {
         delete nextPaid[key];
       }
-      return { ...cur, paidManual: nextPaid };
+      return withActivity(
+        { ...cur, paidManual: nextPaid },
+        session.email,
+        body.entry?.a ? "pagamento" : "pagamento_removido",
+        `${key}${body.entry?.a ? ` $${Number(body.entry.a).toFixed(2)}` : ""}`,
+      );
     });
 
     return NextResponse.json({ ok: true, paidManual: updated.paidManual });

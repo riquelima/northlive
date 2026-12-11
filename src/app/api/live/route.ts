@@ -68,5 +68,6 @@ export async function GET(request: Request) {
     paidManual: state.paidManual,
     hiddenBookings: state.hiddenBookings,
     confirmations: state.confirmations,
+    activity: isAdmin ? state.activity || [] : [],
   });
 }

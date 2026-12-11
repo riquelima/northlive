@@ -15,7 +15,7 @@ const STATUS_STEPS = [
 ] as const;
 
 export function SplashLaunchScreen({
-  durationMs = 3000,
+  durationMs = 1200,
   onComplete,
 }: SplashLaunchScreenProps) {
   const [stepIdx, setStepIdx] = useState(0);
@@ -108,7 +108,7 @@ export function SplashLaunchScreen({
           {STATUS_STEPS[stepIdx]}
         </p>
 
-        {/* Sleek 3-second progress pill */}
+        {/* Sleek progress pill */}
         <div className="mt-4 w-48 h-1.5 rounded-full bg-white/10 overflow-hidden p-[1px]">
           <div className="nl-splash-progress-bar h-full w-full rounded-full bg-gradient-to-r from-[#0A7A92] via-[#0EC0E0] to-[#8EEBFF]" />
         </div>

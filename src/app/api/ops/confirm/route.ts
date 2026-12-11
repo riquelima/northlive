@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/server/auth";
-import { saveState } from "@/lib/server/store";
+import { saveState, withActivity } from "@/lib/server/store";
 import type { BookingConfirmationStatus } from "@/lib/north-live/types";
 
 const KEY_RX = /^.+\|\d{2}\/\d{2}\/\d{4}$/;
@@ -37,7 +37,12 @@ export async function POST(request: Request) {
           at: Date.now(),
         };
       }
-      return { ...cur, confirmations: next };
+      return withActivity(
+        { ...cur, confirmations: next },
+        session.email,
+        "confirmacao",
+        `${key} -> ${status}`,
+      );
     });
 
     return NextResponse.json({

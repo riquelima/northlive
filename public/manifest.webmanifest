@@ -1,14 +1,14 @@
 {
   "id": "/",
-  "name": "North Live — North Cleaning ATL",
+  "name": "North Live",
   "short_name": "North Live",
   "description": "Painel ao vivo de operações, limpezas, pagamentos e alertas da North Cleaning ATL.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0A2E3C",
-  "theme_color": "#0A2E3C",
+  "background_color": "#031E29",
+  "theme_color": "#031E29",
   "icons": [
     {
       "src": "/brand/icon-192.png",
@@ -39,6 +39,66 @@
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Agenda de hoje",
+      "short_name": "Agenda",
+      "description": "Abrir a agenda do dia",
+      "url": "/?tab=agenda&source=shortcut",
+      "icons": [
+        {
+          "src": "/brand/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
+      "name": "Leads",
+      "short_name": "Leads",
+      "description": "Ver leads e iniciar ligações",
+      "url": "/?tab=lead&source=shortcut",
+      "icons": [
+        {
+          "src": "/brand/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
+      "name": "Caixa",
+      "short_name": "Caixa",
+      "description": "Pagamentos do dia",
+      "url": "/?tab=pag&source=shortcut",
+      "icons": [
+        {
+          "src": "/brand/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/brand/screenshot-agenda.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Agenda do dia"
+    },
+    {
+      "src": "/brand/screenshot-caixa.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Caixa e pagamentos"
     }
   ]
 }

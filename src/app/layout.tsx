@@ -36,6 +36,15 @@ export const metadata: Metadata = {
     capable: true,
     title: "North Live",
     statusBarStyle: "black-translucent",
+    startupImage: [
+      { url: "/brand/splash-1290x2796.png", media: "(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" },
+      { url: "/brand/splash-1179x2556.png", media: "(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" },
+      { url: "/brand/splash-1170x2532.png", media: "(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" },
+      { url: "/brand/splash-1125x2436.png", media: "(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" },
+      { url: "/brand/splash-828x1792.png", media: "(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" },
+      { url: "/brand/splash-750x1334.png", media: "(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" },
+      { url: "/brand/splash-640x1136.png", media: "(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)" },
+    ],
   },
   icons: {
     icon: [
@@ -74,7 +83,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(localStorage.getItem('nl_theme')==='light'){document.documentElement.dataset.theme='light'}}catch(e){}",
+              "try{var t=localStorage.getItem('nl_theme')==='light';if(t){document.documentElement.dataset.theme='light'}var m=document.querySelector('meta[name=\"theme-color\"]');if(m){m.setAttribute('content',t?'#F4FAFD':'#031E29')}if(localStorage.getItem('nl_text_size')==='large'){document.documentElement.classList.add('nl-text-large')}}catch(e){}",
           }}
         />
         <IosViewportLock />

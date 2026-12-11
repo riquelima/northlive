@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { Eye, EyeOff, Lock, Mail } from "./fa-icons";
+import React, { useEffect, useState } from "react";
+import { Eye, EyeOff, Fingerprint, Lock, Mail } from "./fa-icons";
+import { isPasskeySupported, loginWithPasskey } from "@/lib/client/webauthn";
 import { BrandSparkleIcon } from "./BrandLogo";
 
 interface LoginScreenProps {
@@ -14,7 +15,28 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialNotice || null);
+  const [passkeyReady, setPasskeyReady] = useState(false);
+  useEffect(() => {
+    setPasskeyReady(isPasskeySupported());
+  }, []);
+
+  async function handlePasskey() {
+    if (bioBusy) return;
+    setBioBusy(true);
+    setError(null);
+    try {
+      const user = await loginWithPasskey();
+      onSuccess(user);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível entrar com biometria.",
+      );
+    } finally {
+      setBioBusy(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,6 +89,8 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
           <img
             src="/brand/north-cleaning-atl-logo.webp"
             alt="North Cleaning ATL"
+            width={400}
+            height={188}
             className="h-12 w-auto object-contain"
           />
         </div>
@@ -158,6 +182,18 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
             >
               {loading ? "Entrando…" : "Entrar"}
             </button>
+
+            {passkeyReady ? (
+              <button
+                type="button"
+                disabled={bioBusy}
+                onClick={() => void handlePasskey()}
+                className="w-full min-h-[48px] rounded-full border border-[var(--nl-primary)]/40 bg-[var(--nl-fill)]/10 text-[var(--nl-bright)] nl-label-lg inline-flex items-center justify-center gap-2 nl-press disabled:opacity-60"
+              >
+                <Fingerprint className="w-4 h-4" aria-hidden="true" />
+                {bioBusy ? "Aguardando biometria…" : "Entrar com Face ID"}
+              </button>
+            ) : null}
           </form>
 
           <p className="nl-body-sm text-[var(--nl-muted)] text-center text-pretty">

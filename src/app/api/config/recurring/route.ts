@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { RecurringRule } from "@/lib/north-live/types";
 import { getServerSession } from "@/lib/server/auth";
-import { saveState } from "@/lib/server/store";
+import { saveState, withActivity } from "@/lib/server/store";
 
 export async function POST(request: Request) {
   const session = await getServerSession();
@@ -35,7 +35,9 @@ export async function POST(request: Request) {
         sv: r.sv?.trim() || undefined,
       }));
 
-    const updated = await saveState((cur) => ({ ...cur, recurring: items }));
+    const updated = await saveState((cur) =>
+      withActivity({ ...cur, recurring: items }, session.email, "recorrentes", `${items.length} regras`),
+    );
     return NextResponse.json({ ok: true, recurring: updated.recurring });
   } catch {
     return NextResponse.json({ error: "Erro ao salvar recorrentes." }, { status: 400 });

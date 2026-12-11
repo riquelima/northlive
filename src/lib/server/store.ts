@@ -46,6 +46,7 @@ export function createInitialState(): NorthLivePersistedState {
     hiddenBookings: {},
     confirmations: {},
     commissionPct: 50,
+    activity: [],
   };
 }
 
@@ -164,6 +165,11 @@ async function readSupabaseStateRow(supa: {
       (row.hidden_bookings as NorthLivePersistedState["hiddenBookings"]) || {},
     confirmations:
       (row.confirmations as NorthLivePersistedState["confirmations"]) || {},
+    commissionPct:
+      typeof row.commission_pct === "number" ? row.commission_pct : undefined,
+    activity: Array.isArray(row.activity)
+      ? (row.activity as NorthLivePersistedState["activity"])
+      : [],
   };
 }
 
@@ -194,6 +200,8 @@ async function writeSupabaseStateRow(
       paid_manual: finalState.paidManual,
       hidden_bookings: finalState.hiddenBookings,
       confirmations: finalState.confirmations,
+      commission_pct: finalState.commissionPct ?? 50,
+      activity: finalState.activity || [],
       updated_at: new Date().toISOString(),
     }),
   });
@@ -255,6 +263,26 @@ export async function saveState(
     }
     return finalState;
   });
+}
+
+/** Appends an audit entry, capped so the state row stays small. */
+export function withActivity(
+  state: NorthLivePersistedState,
+  actor: string,
+  action: string,
+  detail: string,
+): NorthLivePersistedState {
+  const entry = {
+    id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    at: Date.now(),
+    actor,
+    action,
+    detail: detail.slice(0, 200),
+  };
+  return {
+    ...state,
+    activity: [...(state.activity || []), entry].slice(-200),
+  };
 }
 
 export async function loadOAuthTokens(): Promise<OAuthTokenRecord | null> {

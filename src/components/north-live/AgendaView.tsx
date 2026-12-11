@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
   CircleCheck,
@@ -67,6 +67,7 @@ interface AgendaViewProps {
     key: string,
     status: "pending" | "confirmed" | "cancelled",
   ) => Promise<void>;
+  focusedKey?: string | null;
 }
 
 const CONFIRMATION_OPTIONS = [
@@ -133,6 +134,7 @@ export function AgendaView({
   onSaveManualPay,
   onToggleHide,
   onSetConfirmation,
+  focusedKey,
 }: AgendaViewProps) {
   const isAdmin = role === "admin";
   const [filterStatus, setFilterStatus] = useState<"all" | CleaningStatus>("all");
@@ -229,6 +231,28 @@ export function AgendaView({
   ];
 
   const fmtTs = (ts?: number) => (ts ? formatTime(etParts(ts).min) : "–");
+
+  const resolvedFocus = useMemo(() => {
+    if (!focusedKey) return null;
+    if (bookingsByKey[focusedKey]) return focusedKey;
+    const byId = Object.values(bookingsByKey).find((o) => o.id === focusedKey);
+    return byId?.k ?? null;
+  }, [bookingsByKey, focusedKey]);
+
+  useEffect(() => {
+    if (!resolvedFocus) return;
+    setExpandedKey(resolvedFocus);
+    const t = window.setTimeout(() => {
+      document
+        .querySelectorAll<HTMLElement>("[data-booking-key]")
+        .forEach((el) => {
+          if (el.dataset.bookingKey === resolvedFocus) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        });
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [resolvedFocus, selectedDay]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -346,7 +370,15 @@ export function AgendaView({
             };
 
             return (
-              <article key={o.k} className="nl-glass-card overflow-hidden">
+              <article
+                key={o.k}
+                data-booking-key={o.k}
+                className={`nl-glass-card overflow-hidden ${
+                  resolvedFocus === o.k
+                    ? "ring-2 ring-[var(--nl-primary)] ring-offset-2 ring-offset-transparent"
+                    : ""
+                }`}
+              >
                 <button
                   type="button"
                   aria-expanded={isExpanded}

@@ -1181,3 +1181,48 @@ h2,
 :root[data-theme="light"] .nl-dialog-backdrop {
   background: rgba(18, 41, 52, 0.3);
 }
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 2px solid var(--nl-primary);
+  outline-offset: 2px;
+}
+
+/* Optional larger text (Settings), respecting the user's iOS text setting
+   without reflowing the fixed shell. */
+html.nl-text-large .nl-display {
+  font-size: 32px;
+  line-height: 38px;
+}
+html.nl-text-large .nl-headline {
+  font-size: 20px;
+  line-height: 26px;
+}
+html.nl-text-large .nl-title {
+  font-size: 18px;
+  line-height: 24px;
+}
+html.nl-text-large .nl-label {
+  font-size: 12.5px;
+  line-height: 16px;
+}
+html.nl-text-large .nl-label-lg {
+  font-size: 15.5px;
+  line-height: 20px;
+}
+html.nl-text-large .nl-body-sm {
+  font-size: 15px;
+  line-height: 21px;
+}
+html.nl-text-large .nl-mono {
+  font-size: 13.5px;
+  line-height: 18px;
+}
+html.nl-text-large .nl-seg-btn,
+html.nl-text-large .nl-chip {
+  font-size: 12.5px;
+}
+
+.nl-dialog-backdrop {
+  padding-bottom: calc(20px + var(--kb-inset, 0px));
+}

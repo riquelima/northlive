@@ -8,7 +8,7 @@ import {
   type ColumnMap,
   type ImportedLead,
 } from "@/lib/server/lead-import";
-import { saveState } from "@/lib/server/store";
+import { saveState, withActivity } from "@/lib/server/store";
 
 export const runtime = "nodejs";
 
@@ -134,7 +134,12 @@ export async function POST(request: Request) {
           full: 1,
         };
       });
-      return { ...cur, messages };
+      return withActivity(
+        { ...cur, messages },
+        session.email,
+        "leads_importados",
+        `${leads.length} leads da planilha`,
+      );
     });
 
     return NextResponse.json({
@@ -144,7 +149,6 @@ export async function POST(request: Request) {
       created,
       mapping,
       usedAi,
-      leads,
       headers: sheets.flatMap((sheet) => sheet.headers),
     });
   } catch {
