@@ -150,6 +150,7 @@ export function AgendaView({
     Record<string, { amount: string; method: string }>
   >({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const daySwipeStartRef = React.useRef(0);
   const [editKey, setEditKey] = useState<string | null>(null);
 
   const today = etParts(nowMs);
@@ -274,19 +275,36 @@ export function AgendaView({
   return (
     <div className="flex flex-col gap-4">
       {onSelectDay ? (
-        <div className="flex items-center justify-between gap-2">
+        <div
+          data-no-tab-swipe="agenda-days"
+          className="flex items-center justify-between gap-2 touch-pan-y"
+          onTouchStart={(e) => {
+            daySwipeStartRef.current = e.touches[0]?.clientX ?? 0;
+          }}
+          onTouchEnd={(e) => {
+            const start = daySwipeStartRef.current;
+            const end = e.changedTouches[0]?.clientX ?? start;
+            daySwipeStartRef.current = 0;
+            if (end - start <= -56) shiftDay(1);
+            else if (end - start >= 56) shiftDay(-1);
+          }}
+        >
           <h1 className="nl-display text-[var(--nl-ink)] min-w-0 truncate">Agenda</h1>
-          <div className="flex items-center gap-0.5 flex-none">
+          <div
+            className="flex items-center gap-1 flex-none rounded-full border border-[var(--nl-outline)]/50 bg-[var(--nl-surface-muted)]/70 p-1"
+            role="group"
+            aria-label="Trocar de dia"
+          >
             <button
               type="button"
               disabled={!canPrevDay}
               onClick={() => shiftDay(-1)}
               aria-label="Dia anterior"
-              className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--nl-soft)] nl-press disabled:opacity-35"
+              className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--nl-soft)] nl-press disabled:opacity-35"
             >
               <ChevronLeft className="w-5 h-5" aria-hidden="true" />
             </button>
-            <span className="nl-label-lg text-[var(--nl-soft)] tabular-nums whitespace-nowrap min-w-[84px] text-center">
+            <span className="nl-label-lg text-[var(--nl-ink)] tabular-nums whitespace-nowrap min-w-[92px] text-center">
               {dayTitle}
             </span>
             <button
@@ -294,7 +312,7 @@ export function AgendaView({
               disabled={!canNextDay}
               onClick={() => shiftDay(1)}
               aria-label="Próximo dia"
-              className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--nl-soft)] nl-press disabled:opacity-35"
+              className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--nl-soft)] nl-press disabled:opacity-35"
             >
               <ChevronRight className="w-5 h-5" aria-hidden="true" />
             </button>
