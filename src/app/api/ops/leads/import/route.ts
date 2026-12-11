@@ -144,6 +144,7 @@ export async function POST(request: Request) {
       created,
       mapping,
       usedAi,
+      leads,
       headers: sheets.flatMap((sheet) => sheet.headers),
     });
   } catch {

@@ -18,6 +18,18 @@ interface LeadsViewProps {
   onRefresh?: () => Promise<void> | void;
 }
 
+type ImportedLeadRow = {
+  name: string;
+  company?: string;
+  phone: string;
+  email?: string;
+  city?: string;
+  service?: string;
+  notes?: string;
+};
+
+const CLICKUP_BATCH = 10;
+
 const CALL_STATUS_META: Record<LeadCallStatus, { label: string; hex: string }> = {
   queued: { label: "Na fila", hex: "#0EC0E0" },
   calling: { label: "Ligando", hex: "#C99700" },
@@ -122,6 +134,7 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
         imported?: number;
         skipped?: number;
         usedAi?: boolean;
+        leads?: ImportedLeadRow[];
       };
       if (!res.ok || !json.ok) {
         setNotice({
@@ -130,10 +143,34 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
         });
         return;
       }
+      const importedLeads = json.leads || [];
+      let clickupSynced = 0;
+      let clickupFailed = 0;
+      for (let index = 0; index < importedLeads.length; index += CLICKUP_BATCH) {
+        const batch = importedLeads.slice(index, index + CLICKUP_BATCH);
+        const resClickup = await fetch("/api/ops/leads/clickup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ leads: batch }),
+        });
+        const jsonClickup = (await resClickup.json().catch(() => ({}))) as {
+          ok?: boolean;
+          synced?: number;
+          failed?: number;
+        };
+        if (resClickup.ok && jsonClickup.ok) {
+          clickupSynced += jsonClickup.synced || 0;
+          clickupFailed += jsonClickup.failed || 0;
+        } else {
+          clickupFailed += batch.length;
+        }
+      }
       setNotice({
         text: `${json.imported} lead(s) importado(s)${
           json.skipped ? ` · ${json.skipped} ignorado(s)` : ""
-        }${json.usedAi ? " · colunas lidas pela IA" : ""}.`,
+        }${json.usedAi ? " · colunas lidas pela IA" : ""} · ${clickupSynced} enviado(s) ao ClickUp${
+          clickupFailed ? ` · ${clickupFailed} falhou(aram) no ClickUp` : ""
+        }.`,
         error: false,
       });
       await onRefresh?.();
