@@ -289,7 +289,7 @@ describe("North Live API routes integration", () => {
     await fs.rm(dataFile, { force: true });
   });
 
-  it("blocks team role from admin-only recurring config route", async () => {
+  it("gives managed users the same access as the admin", async () => {
     const teamLogin = await loginPost(
       new Request("http://localhost:3000/api/auth/login", {
         method: "POST",
@@ -304,10 +304,10 @@ describe("North Live API routes integration", () => {
         body: JSON.stringify({ items: [] }),
       }),
     );
-    expect(recRes.status).toBe(403);
+    expect(recRes.status).not.toBe(403);
 
     const exportRes = await exportEnvPost();
-    expect(exportRes.status).toBe(403);
+    expect(exportRes.status).not.toBe(403);
 
     const tokenRes = await tokenPost(
       new Request("http://localhost:3000/api/auth/google/token", {
@@ -315,7 +315,7 @@ describe("North Live API routes integration", () => {
         body: JSON.stringify({ refreshToken: "1//abc" }),
       }),
     );
-    expect(tokenRes.status).toBe(403);
+    expect(tokenRes.status).not.toBe(403);
   });
 
   it("keeps the Gmail integration exclusive to the configured admin", async () => {
@@ -348,7 +348,7 @@ describe("North Live API routes integration", () => {
     );
     expect(createRes.status).toBe(200);
     const created = (await loadManagedUsers()).find((u) => u.email === "nova@teste.com");
-    expect(created?.role).toBe("team");
+    expect(created?.role).toBe("admin");
 
     const newUserLogin = await loginPost(
       new Request("http://localhost:3000/api/auth/login", {
@@ -364,15 +364,15 @@ describe("North Live API routes integration", () => {
         body: JSON.stringify({ full: false }),
       }),
     );
-    expect(syncRes.status).toBe(403);
+    expect(syncRes.status).not.toBe(403);
 
     const teamLive = (await (
       await liveGet(new Request("http://localhost:3000/api/live?poll=1"))
     ).json()) as { user: { role: string }; gmailEmail: string | null };
-    expect(teamLive.user.role).toBe("team");
-    expect(teamLive.gmailEmail).toBeNull();
+    expect(teamLive.user.role).toBe("admin");
+    expect(teamLive.gmailEmail).toBe("contact@northcleaningatl.com");
 
-    // A legacy stored admin role is downgraded for managed accounts.
+    // Managed accounts keep full admin access.
     await saveManagedUser({
       email: "antigo@teste.com",
       passwordHash: hashPassword("senha123"),
@@ -386,7 +386,7 @@ describe("North Live API routes integration", () => {
     const legacySession = (await (
       await sessionGet(new Request("http://localhost:3000/api/auth/session"))
     ).json()) as { user: { role: string } };
-    expect(legacySession.user.role).toBe("team");
+    expect(legacySession.user.role).toBe("admin");
 
     await loginPost(
       new Request("http://localhost:3000/api/auth/login", {
@@ -516,7 +516,7 @@ describe("North Live API routes integration", () => {
     }
   });
 
-  it("allows only admin to broadcast team notifications via /api/push/broadcast and persists to Alertas", async () => {
+  it("allows admins to broadcast team notifications via /api/push/broadcast and persists to Alertas", async () => {
     const unauthRes = await pushBroadcastPost(
       new Request("http://localhost:3050/api/push/broadcast", {
         method: "POST",
@@ -537,7 +537,7 @@ describe("North Live API routes integration", () => {
         body: JSON.stringify({ title: "Aviso", message: "Chave alterada" }),
       }),
     );
-    expect(teamRes.status).toBe(403);
+    expect(teamRes.status).toBe(200);
 
     await loginPost(
       new Request("http://localhost:3050/api/auth/login", {

@@ -292,21 +292,21 @@ export function SettingsView({
 
             <div className="grid grid-cols-2 nl-seg" role="group" aria-label="Tipo de conta">
               <button type="button" aria-pressed="true" className="nl-seg-btn">
-                Conta da Equipe
+                Administrador
               </button>
               <button
                 type="button"
                 aria-pressed="false"
                 disabled
                 className="nl-seg-btn opacity-45"
-                title="Somente o administrador principal tem acesso total."
+                title="Todos os acessos criados são de administrador."
               >
-                Admin
+                Conta da Equipe
               </button>
             </div>
             <p className="nl-body-sm text-[var(--nl-muted)] -mt-1">
-              Novos acessos entram como conta da equipe. Só o administrador principal
-              conecta o Gmail e vê o financeiro completo.
+              Novos acessos entram como administrador, com o mesmo acesso ao app,
+              ao Gmail conectado e ao financeiro.
             </p>
 
             <button
@@ -349,7 +349,7 @@ export function SettingsView({
               <div key={u.email} className="nl-row flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="nl-title break-words">{u.email}</p>
-                  <p className="nl-body-sm text-[var(--nl-muted)]">Conta da Equipe</p>
+                  <p className="nl-body-sm text-[var(--nl-muted)]">Administrador · acesso total</p>
                 </div>
                 <button
                   type="button"

@@ -179,9 +179,8 @@ export async function authenticateUser(
   const users = await loadManagedUsers();
   const user = users.find((u) => u.email === email);
   if (!user || !verifyPassword(password, user.passwordHash)) return null;
-  // Managed accounts never get the admin role, so only ADMIN_EMAIL can reach
-  // the Gmail integration (even if an older record was stored as admin).
-  return { email: user.email, role: "team" };
+  // Every account created by the administrator has full admin access.
+  return { email: user.email, role: "admin" };
 }
 
 export async function getServerSession(): Promise<UserSession | null> {
@@ -195,9 +194,8 @@ export async function getServerSession(): Promise<UserSession | null> {
     const users = await loadManagedUsers();
     const user = users.find((u) => u.email === session.email.toLowerCase());
     if (!user) return null;
-    // Only the configured ADMIN_EMAIL keeps the admin role; every managed
-    // account is a team account regardless of what was stored previously.
-    if (session.role !== "team") return { ...session, role: "team" };
+    // Managed accounts share the administrator's access.
+    return { ...session, role: "admin" };
   }
 
   return session;
