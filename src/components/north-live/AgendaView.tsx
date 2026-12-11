@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   CircleXmark,
   Clock,
@@ -24,6 +26,8 @@ import {
   matchPayment,
 } from "@/lib/north-live/schedule-engine";
 import {
+  addDays,
+  dayNumber,
   etParts,
   formatDuration,
   formatTime,
@@ -68,6 +72,7 @@ interface AgendaViewProps {
     status: "pending" | "confirmed" | "cancelled",
   ) => Promise<void>;
   focusedKey?: string | null;
+  onSelectDay?: (dayKey: string) => void;
 }
 
 const CONFIRMATION_OPTIONS = [
@@ -135,6 +140,7 @@ export function AgendaView({
   onToggleHide,
   onSetConfirmation,
   focusedKey,
+  onSelectDay,
 }: AgendaViewProps) {
   const isAdmin = role === "admin";
   const [filterStatus, setFilterStatus] = useState<"all" | CleaningStatus>("all");
@@ -232,6 +238,17 @@ export function AgendaView({
 
   const fmtTs = (ts?: number) => (ts ? formatTime(etParts(ts).min) : "–");
 
+  const minDay = addDays(today, -7).key;
+  const maxDay = addDays(today, 60).key;
+  const canPrevDay = dayNumber(selectedDay) > dayNumber(minDay);
+  const canNextDay = dayNumber(selectedDay) < dayNumber(maxDay);
+  function shiftDay(delta: number) {
+    if (!onSelectDay) return;
+    const next = addDays(parseDayKey(selectedDay), delta).key;
+    if (dayNumber(next) < dayNumber(minDay) || dayNumber(next) > dayNumber(maxDay)) return;
+    onSelectDay(next);
+  }
+
   const resolvedFocus = useMemo(() => {
     if (!focusedKey) return null;
     if (bookingsByKey[focusedKey]) return focusedKey;
@@ -256,7 +273,36 @@ export function AgendaView({
 
   return (
     <div className="flex flex-col gap-4">
-      <ScreenTitle title="Agenda" meta={dayTitle} />
+      {onSelectDay ? (
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="nl-display text-[var(--nl-ink)] min-w-0 truncate">Agenda</h1>
+          <div className="flex items-center gap-0.5 flex-none">
+            <button
+              type="button"
+              disabled={!canPrevDay}
+              onClick={() => shiftDay(-1)}
+              aria-label="Dia anterior"
+              className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--nl-soft)] nl-press disabled:opacity-35"
+            >
+              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+            </button>
+            <span className="nl-label-lg text-[var(--nl-soft)] tabular-nums whitespace-nowrap min-w-[84px] text-center">
+              {dayTitle}
+            </span>
+            <button
+              type="button"
+              disabled={!canNextDay}
+              onClick={() => shiftDay(1)}
+              aria-label="Próximo dia"
+              className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--nl-soft)] nl-press disabled:opacity-35"
+            >
+              <ChevronRight className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <ScreenTitle title="Agenda" meta={dayTitle} />
+      )}
 
       {/* Glanceable hero summary */}
       <GlassHero>

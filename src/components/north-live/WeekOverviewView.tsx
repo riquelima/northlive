@@ -23,6 +23,7 @@ interface WeekOverviewViewProps {
   hiddenBookings: Record<string, 1 | -1>;
   nowMs: number;
   onSelectDay: (dayKey: string) => void;
+  selectedDay?: string;
 }
 
 const MONTHS_PT = [
@@ -65,6 +66,7 @@ export function WeekOverviewView({
   hiddenBookings,
   nowMs,
   onSelectDay,
+  selectedDay,
 }: WeekOverviewViewProps) {
   const isAdmin = role === "admin";
   const today = etParts(nowMs);
@@ -96,6 +98,26 @@ export function WeekOverviewView({
         chip.offsetLeft - strip.clientWidth / 2 + chip.offsetWidth / 2;
     }
   }, [today.key]);
+
+  function centerChip(dayKey: string) {
+    const strip = stripRef.current;
+    const chip = strip?.querySelector<HTMLElement>(`[data-day="${dayKey}"]`);
+    if (strip && chip) {
+      strip.scrollTo({
+        left: chip.offsetLeft - strip.clientWidth / 2 + chip.offsetWidth / 2,
+        behavior: "smooth",
+      });
+    }
+  }
+
+  // Keep the strip in sync when the day changes from the Agenda pager.
+  useEffect(() => {
+    if (selectedDay && selectedDay !== activeDay && stripKeys.includes(selectedDay)) {
+      setActiveDay(selectedDay);
+      centerChip(selectedDay);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDay]);
 
   function pickDay(dayKey: string) {
     setActiveDay(dayKey);

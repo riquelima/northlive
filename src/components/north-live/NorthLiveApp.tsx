@@ -1570,6 +1570,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                           onSaveManualPay={handleSaveManualPay}
                           onToggleHide={handleToggleHide}
                           onSetConfirmation={handleSetConfirmation}
+                          onSelectDay={(dayKey) => setSelectedDay(dayKey)}
                           focusedKey={focusedBookingKey}
                         />
                       ) : null}
@@ -1577,6 +1578,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
                       {tab === "semana" ? (
                         <WeekOverviewView
                           role={session.role}
+                          selectedDay={selectedDay}
                           bookingsByKey={data.O}
                           events={data.EV}
                           teams={data.teams}
