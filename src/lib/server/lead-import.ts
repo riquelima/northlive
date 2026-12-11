@@ -238,6 +238,9 @@ export async function mapColumnsWithAi(headers: string[]): Promise<ColumnMap | n
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${key}`,
+        // The opencode gateway uses this to route a request; other
+        // OpenAI-compatible providers simply ignore it.
+        "x-opencode-session": `northlive-${crypto.randomUUID()}`,
       },
       body: JSON.stringify({
         model,
