@@ -1117,3 +1117,67 @@ h2,
 :root[data-theme="light"] .nl-login-screen .nl-input::placeholder {
   color: rgba(155, 184, 196, 0.7);
 }
+
+/* Glass confirmation dialog for actions that spend credits. */
+.nl-glass-dialog {
+  border-radius: 28px;
+  background: linear-gradient(
+    135deg,
+    rgba(17, 63, 82, 0.85) 0%,
+    rgba(10, 46, 60, 0.76) 55%,
+    rgba(0, 78, 92, 0.55) 100%
+  );
+  border: 1px solid rgba(14, 192, 224, 0.38);
+  box-shadow:
+    0 24px 60px rgba(0, 10, 16, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(28px) saturate(1.35);
+  -webkit-backdrop-filter: blur(28px) saturate(1.35);
+}
+
+.nl-dialog-backdrop {
+  background: rgba(0, 10, 16, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: nl-backdrop-fade 220ms ease-out;
+}
+
+@keyframes nl-backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nl-dialog-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nl-dialog-in {
+  animation: nl-dialog-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme="light"] .nl-glass-dialog {
+  background: linear-gradient(135deg, #ffffff 0%, #f4fbfd 55%, #e7f5f9 100%);
+  border-color: rgba(14, 192, 224, 0.35);
+  box-shadow:
+    0 24px 60px rgba(18, 41, 52, 0.18),
+    inset 0 1px 0 #ffffff;
+}
+
+:root[data-theme="light"] .nl-dialog-backdrop {
+  background: rgba(18, 41, 52, 0.3);
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { UserPlus } from "./fa-icons";
+import { AlertTriangle, UserPlus } from "./fa-icons";
 import { etParts } from "@/lib/north-live/time";
 import type { LeadCallStatus, LeadItem } from "@/lib/north-live/types";
 import {
@@ -71,6 +71,7 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(
     null,
   );
+  const [pendingCall, setPendingCall] = useState<string[] | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const sorted = useMemo(() => [...leads].sort((a, b) => b.t - a.t), [leads]);
@@ -240,7 +241,7 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
         <button
           type="button"
           disabled={calling || callable.length === 0}
-          onClick={() => void handleCall(callable.map((lead) => lead.id))}
+          onClick={() => setPendingCall(callable.slice(0, 25).map((lead) => lead.id))}
           className="nl-btn-primary min-h-[44px] text-[11px] disabled:opacity-50"
         >
           {calling ? "Iniciando…" : `Iniciar ligações (${callable.length})`}
@@ -321,7 +322,7 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
                     <button
                       type="button"
                       disabled={calling || Boolean(call)}
-                      onClick={() => void handleCall([lead.id])}
+                      onClick={() => setPendingCall([lead.id])}
                       className="nl-btn-soft min-h-[36px] px-3 disabled:opacity-50"
                     >
                       {call ? CALL_STATUS_META[call.status].label : "Iniciar ligação"}
@@ -347,6 +348,63 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
           ) : null}
         </section>
       )}
+
+      {pendingCall ? (
+        <div
+          className="nl-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-5"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingCall(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="call-warning-title"
+            className="nl-glass-dialog nl-dialog-in w-full max-w-[340px] p-5 flex flex-col gap-4"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-11 h-11 flex-none rounded-full flex items-center justify-center bg-[#e2701a]/20 border border-[#e2701a]/40 text-[var(--nl-warn-text)]">
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="call-warning-title" className="nl-headline text-[var(--nl-ink)]">
+                  Iniciar {pendingCall.length === 1 ? "1 ligação" : `${pendingCall.length} ligações`}?
+                </h2>
+                <p className="nl-body-sm text-[var(--nl-muted)]">
+                  A IA da North Cleaning vai discar agora.
+                </p>
+              </div>
+            </div>
+
+            <p className="nl-body-sm rounded-2xl bg-[#e2701a]/10 border border-[#e2701a]/30 text-[var(--nl-warn-text)] px-3.5 py-3">
+              Cada ligação consome créditos de IA e de telefonia. Use com cautela.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingCall(null)}
+                className="nl-btn-soft min-h-[44px]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                autoFocus
+                disabled={calling}
+                onClick={() => {
+                  const ids = pendingCall;
+                  setPendingCall(null);
+                  void handleCall(ids);
+                }}
+                className="nl-btn-primary min-h-[44px] disabled:opacity-60"
+              >
+                {calling ? "Ligando…" : "Ligar agora"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
