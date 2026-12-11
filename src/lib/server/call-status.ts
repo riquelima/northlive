@@ -10,23 +10,26 @@ let lastRun = 0;
 
 const TWILIO_BASE = "https://api.twilio.com/2010-04-01";
 
-function twilioAuth(): string | null {
+function twilioConfig(): { auth: string; accountSid: string } | null {
   const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
   const token = process.env.TWILIO_AUTH_TOKEN?.trim();
   if (!sid || !token) return null;
-  return Buffer.from(`${sid}:${token}`).toString("base64");
+  return { auth: Buffer.from(`${sid}:${token}`).toString("base64"), accountSid: sid };
 }
 
 async function twilioCall(
-  auth: string,
+  config: { auth: string; accountSid: string },
   callSid: string,
 ): Promise<{ status: string; duration: number } | null> {
   try {
-    const res = await fetch(`${TWILIO_BASE}/Calls/${callSid}.json`, {
-      headers: { Authorization: `Basic ${auth}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
-    });
+    const res = await fetch(
+      `${TWILIO_BASE}/Accounts/${config.accountSid}/Calls/${callSid}.json`,
+      {
+        headers: { Authorization: `Basic ${config.auth}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000),
+      },
+    );
     if (!res.ok) return null;
     const json = (await res.json()) as { status?: string; duration?: string };
     return { status: json.status || "", duration: Number(json.duration || 0) };
@@ -81,8 +84,8 @@ export async function refreshLeadCalls(): Promise<void> {
   if (now - lastRun < MIN_INTERVAL_MS) return;
   lastRun = now;
 
-  const auth = twilioAuth();
-  if (!auth) return;
+  const twilio = twilioConfig();
+  if (!twilio) return;
 
   const state = await loadState();
   const targets = Object.values(state.messages)
@@ -103,7 +106,7 @@ export async function refreshLeadCalls(): Promise<void> {
     const info = call.sid ? await conversation(call.sid) : { callSid: null, transferred: false };
     const callSid = call.callSid || info.callSid;
     if (!callSid) continue;
-    const result = await twilioCall(auth, callSid);
+    const result = await twilioCall(twilio, callSid);
     if (!result) continue;
     const status = info.transferred
       ? "transferred"
