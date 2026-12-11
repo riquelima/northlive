@@ -18,8 +18,13 @@ export async function POST(request: Request) {
     );
   }
 
+  const elevenKey = process.env.ELEVENLABS_API_KEY?.trim();
+  const elevenAgent = process.env.ELEVENLABS_AGENT_ID?.trim();
+  const elevenPhone = process.env.ELEVENLABS_PHONE_NUMBER_ID?.trim();
+  const useElevenLabs = Boolean(elevenKey && elevenAgent && elevenPhone);
   const webhook = process.env.VOICE_AGENT_WEBHOOK_URL?.trim();
-  if (!webhook) {
+
+  if (!useElevenLabs && !webhook) {
     return NextResponse.json(
       {
         error:
@@ -63,30 +68,58 @@ export async function POST(request: Request) {
 
   const transferTo = process.env.ADMIN_TRANSFER_PHONE?.trim() || null;
   const token = process.env.VOICE_AGENT_TOKEN?.trim();
-  const started: string[] = [];
+  const started: Array<{ id: string; sid?: string }> = [];
   const failed: Array<{ id: string; error: string }> = [];
 
   for (const lead of leads) {
     try {
-      const res = await fetch(webhook, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          lead: {
-            id: lead.id,
-            name: lead.cu,
-            phone: lead.ph,
-            context: lead.d,
+      if (useElevenLabs) {
+        const res = await fetch(
+          "https://api.elevenlabs.io/v1/convai/twilio/outbound-call",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "xi-api-key": elevenKey as string,
+            },
+            body: JSON.stringify({
+              agent_id: elevenAgent,
+              agent_phone_number_id: elevenPhone,
+              to_number: lead.ph,
+            }),
+            signal: AbortSignal.timeout(15_000),
           },
-          transferTo,
-        }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!res.ok) throw new Error(`webhook ${res.status}`);
-      started.push(lead.id);
+        );
+        if (!res.ok) throw new Error(`elevenlabs ${res.status}`);
+        const json = (await res.json()) as {
+          conversation_id?: string;
+          callSid?: string;
+        };
+        started.push({
+          id: lead.id,
+          sid: json.conversation_id || json.callSid,
+        });
+      } else {
+        const res = await fetch(webhook as string, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            lead: {
+              id: lead.id,
+              name: lead.cu,
+              phone: lead.ph,
+              context: lead.d,
+            },
+            transferTo,
+          }),
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!res.ok) throw new Error(`webhook ${res.status}`);
+        started.push({ id: lead.id });
+      }
     } catch (err) {
       failed.push({
         id: lead.id,
@@ -99,8 +132,11 @@ export async function POST(request: Request) {
     const at = Date.now();
     await saveState((cur) => {
       const messages = { ...cur.messages };
-      for (const id of started) {
-        messages[id] = { ...messages[id], call: { status: "queued", at } };
+      for (const item of started) {
+        messages[item.id] = {
+          ...messages[item.id],
+          call: { status: "queued", at, sid: item.sid },
+        };
       }
       return { ...cur, messages };
     });
@@ -108,8 +144,9 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: failed.length === 0,
-    started,
+    started: started.map((item) => item.id),
     failed,
+    provider: useElevenLabs ? "elevenlabs" : "webhook",
     transferConfigured: Boolean(transferTo),
   });
 }
