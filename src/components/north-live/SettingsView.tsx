@@ -660,7 +660,7 @@ export function SettingsView({
       </section>
 
       {/* Face ID / fingerprint */}
-      {isAdmin && isPasskeySupported() ? (
+      {isAdmin ? (
         <section className="nl-card p-4 flex flex-col gap-2.5" aria-label="Face ID">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -676,12 +676,14 @@ export function SettingsView({
             </span>
           </div>
           <p className="nl-body-sm text-[var(--nl-muted)]">
-            Entre com um toque no Face ID depois de ativar neste aparelho.
+            {isPasskeySupported()
+              ? "Entre com um toque no Face ID depois de ativar neste aparelho. Se não ativar pelo ícone instalado, abra o North Live no Safari e ative por lá."
+              : "A biometria não está disponível neste navegador/app. Abra o North Live no Safari do iPhone (ou atualize o iOS) e tente de novo."}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              disabled={bioBusy}
+              disabled={bioBusy || !isPasskeySupported()}
               onClick={async () => {
                 setBioBusy(true);
                 setFeedback(null);
@@ -705,7 +707,7 @@ export function SettingsView({
             </button>
             <button
               type="button"
-              disabled={bioBusy || !passkeyCount}
+              disabled={bioBusy || !passkeyCount || !isPasskeySupported()}
               onClick={async () => {
                 setBioBusy(true);
                 try {

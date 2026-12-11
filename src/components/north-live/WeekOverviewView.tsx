@@ -5,6 +5,7 @@ import { Sparkles } from "./fa-icons";
 import { getWeekDayKeys, parseUsdAmount } from "@/lib/north-live/insights-engine";
 import { computeCleaningStatus, isBookingVisible } from "@/lib/north-live/schedule-engine";
 import {
+  addDays,
   etParts,
   formatTime,
   parseDayKey,
@@ -72,9 +73,29 @@ export function WeekOverviewView({
 
   const dayKeys = useMemo(() => getWeekDayKeys(today.key), [today.key]);
 
+  // Six weeks starting this Monday, so the strip can be swiped far ahead.
+  const stripKeys = useMemo(() => {
+    const monday = parseDayKey(dayKeys[0]);
+    return Array.from({ length: 42 }, (_, i) => addDays(monday, i).key);
+  }, [dayKeys]);
+
   useEffect(() => {
-    if (!dayKeys.includes(activeDay)) setActiveDay(today.key);
-  }, [activeDay, dayKeys, today.key]);
+    if (!stripKeys.includes(activeDay)) setActiveDay(today.key);
+  }, [activeDay, stripKeys, today.key]);
+
+  const stripCenteredRef = useRef(false);
+  useEffect(() => {
+    if (stripCenteredRef.current) return;
+    stripCenteredRef.current = true;
+    const strip = stripRef.current;
+    const chip = strip?.querySelector<HTMLElement>(
+      `[data-day="${today.key}"]`,
+    );
+    if (strip && chip) {
+      strip.scrollLeft =
+        chip.offsetLeft - strip.clientWidth / 2 + chip.offsetWidth / 2;
+    }
+  }, [today.key]);
 
   function pickDay(dayKey: string) {
     setActiveDay(dayKey);
@@ -95,7 +116,7 @@ export function WeekOverviewView({
       let totalRev = 0;
       let totalUnas = 0;
 
-      const summaries = dayKeys.map((dayKey) => {
+      const summaries = stripKeys.map((dayKey) => {
         const rows = all
           .filter(
             (b) => b.day === dayKey && isBookingVisible(b, hiddenBookings, nowMs),
@@ -118,9 +139,11 @@ export function WeekOverviewView({
             dayUnas++;
           }
         }
-        totalJobs += rows.length;
-        totalRev += dayRev;
-        totalUnas += dayUnas;
+        if (dayKeys.includes(dayKey)) {
+          totalJobs += rows.length;
+          totalRev += dayRev;
+          totalUnas += dayUnas;
+        }
 
         return { dayKey, rows, dayRev, dayUnas };
       });
@@ -131,9 +154,11 @@ export function WeekOverviewView({
         weekTotalRevenue: totalRev,
         weekUnassigned: totalUnas,
       };
-    }, [bookingsByKey, dayKeys, events, hiddenBookings, nowMs, today]);
+    }, [bookingsByKey, dayKeys, events, hiddenBookings, nowMs, stripKeys, today]);
 
-  const activeDays = daySummaries.filter((d) => d.rows.length > 0).length;
+  const activeDays = daySummaries.filter(
+    (d) => dayKeys.includes(d.dayKey) && d.rows.length > 0,
+  ).length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -159,7 +184,7 @@ export function WeekOverviewView({
         </div>
       </GlassHero>
 
-      {/* Swipeable 7-day strip */}
+      {/* Swipeable strip: six weeks from this Monday */}
       <div
         ref={stripRef}
         style={{ touchAction: "pan-x pan-y" }}
@@ -167,7 +192,7 @@ export function WeekOverviewView({
         role="group"
         aria-label="Dias da semana"
       >
-        {dayKeys.map((dayKey) => {
+        {stripKeys.map((dayKey) => {
           const parts = parseDayKey(dayKey);
           const active = dayKey === activeDay;
           const summary = daySummaries.find((d) => d.dayKey === dayKey);
@@ -179,7 +204,7 @@ export function WeekOverviewView({
               aria-pressed={active}
               aria-label={`Ver ${shortDate(dayKey)}`}
               onClick={() => pickDay(dayKey)}
-              className={`flex-1 min-w-[52px] min-h-[52px] flex flex-col items-center justify-center rounded-[14px] nl-press ${
+              className={`flex-none w-[52px] min-h-[52px] flex flex-col items-center justify-center rounded-[14px] nl-press ${
                 active
                   ? "bg-gradient-to-b from-[var(--nl-fill-soft)] to-[var(--nl-fill)] text-[var(--nl-ink)] shadow-sm"
                   : "text-[var(--nl-ink)]"
