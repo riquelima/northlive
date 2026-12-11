@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { UserPlus } from "./fa-icons";
 import { etParts } from "@/lib/north-live/time";
 import type { LeadCallStatus, LeadItem } from "@/lib/north-live/types";
@@ -18,18 +18,6 @@ interface LeadsViewProps {
   onRefresh?: () => Promise<void> | void;
 }
 
-type ImportedLeadRow = {
-  name: string;
-  company?: string;
-  phone: string;
-  email?: string;
-  city?: string;
-  service?: string;
-  notes?: string;
-};
-
-const CLICKUP_BATCH = 10;
-
 const CALL_STATUS_META: Record<LeadCallStatus, { label: string; hex: string }> = {
   queued: { label: "Na fila", hex: "#0EC0E0" },
   calling: { label: "Ligando", hex: "#C99700" },
@@ -38,6 +26,7 @@ const CALL_STATUS_META: Record<LeadCallStatus, { label: string; hex: string }> =
   booked: { label: "Agendou", hex: "#1F9D5A" },
   declined: { label: "Sem interesse", hex: "#D93636" },
   no_answer: { label: "Sem resposta", hex: "#64748B" },
+  busy: { label: "Ocupado", hex: "#E2701A" },
   failed: { label: "Falhou", hex: "#D93636" },
 };
 
@@ -112,6 +101,19 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
     [filter, sorted],
   );
 
+  const hasActiveCall = sorted.some(
+    (lead) => lead.call && (lead.call.status === "queued" || lead.call.status === "calling"),
+  );
+
+  // While a call is open, refresh a little faster so the status catches up.
+  useEffect(() => {
+    if (!hasActiveCall || !onRefresh) return;
+    const timer = window.setInterval(() => {
+      void onRefresh();
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveCall, onRefresh]);
+
   const shown = filtered.slice(0, visibleCount);
   const remaining = filtered.length - shown.length;
 
@@ -134,7 +136,6 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
         imported?: number;
         skipped?: number;
         usedAi?: boolean;
-        leads?: ImportedLeadRow[];
       };
       if (!res.ok || !json.ok) {
         setNotice({
@@ -143,34 +144,10 @@ export function LeadsView({ leads, onRefresh }: LeadsViewProps) {
         });
         return;
       }
-      const importedLeads = json.leads || [];
-      let clickupSynced = 0;
-      let clickupFailed = 0;
-      for (let index = 0; index < importedLeads.length; index += CLICKUP_BATCH) {
-        const batch = importedLeads.slice(index, index + CLICKUP_BATCH);
-        const resClickup = await fetch("/api/ops/leads/clickup", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ leads: batch }),
-        });
-        const jsonClickup = (await resClickup.json().catch(() => ({}))) as {
-          ok?: boolean;
-          synced?: number;
-          failed?: number;
-        };
-        if (resClickup.ok && jsonClickup.ok) {
-          clickupSynced += jsonClickup.synced || 0;
-          clickupFailed += jsonClickup.failed || 0;
-        } else {
-          clickupFailed += batch.length;
-        }
-      }
       setNotice({
         text: `${json.imported} lead(s) importado(s)${
           json.skipped ? ` · ${json.skipped} ignorado(s)` : ""
-        }${json.usedAi ? " · colunas lidas pela IA" : ""} · ${clickupSynced} enviado(s) ao ClickUp${
-          clickupFailed ? ` · ${clickupFailed} falhou(aram) no ClickUp` : ""
-        }.`,
+        }${json.usedAi ? " · colunas lidas pela IA" : ""}.`,
         error: false,
       });
       await onRefresh?.();

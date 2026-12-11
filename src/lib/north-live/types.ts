@@ -75,12 +75,14 @@ export type LeadCallStatus =
   | "booked"
   | "declined"
   | "no_answer"
+  | "busy"
   | "failed";
 
 export interface LeadCallInfo {
   status: LeadCallStatus;
   at: number;
-  sid?: string;
+  sid?: string; // ElevenLabs conversation id
+  callSid?: string; // Twilio call SID
   note?: string;
 }
 

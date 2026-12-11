@@ -6,6 +6,7 @@ import {
   shouldSkipAutoPoll,
   syncGmail,
 } from "@/lib/server/gmail-sync";
+import { refreshLeadCalls } from "@/lib/server/call-status";
 import { getRequestOrigin, isHttpsRequest } from "@/lib/server/origin";
 import { loadOAuthTokens, loadState } from "@/lib/server/store";
 
@@ -20,6 +21,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const autoPoll = url.searchParams.get("poll") === "1";
 
+  await refreshLeadCalls().catch(() => undefined);
   let state = await loadState();
   const tokens = await loadOAuthTokens();
   const hasGmailToken = Boolean(tokens?.refreshToken);

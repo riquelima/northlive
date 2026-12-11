@@ -68,7 +68,7 @@ export async function POST(request: Request) {
 
   const transferTo = process.env.ADMIN_TRANSFER_PHONE?.trim() || null;
   const token = process.env.VOICE_AGENT_TOKEN?.trim();
-  const started: Array<{ id: string; sid?: string }> = [];
+  const started: Array<{ id: string; sid?: string; callSid?: string }> = [];
   const failed: Array<{ id: string; error: string }> = [];
 
   for (const lead of leads) {
@@ -97,7 +97,8 @@ export async function POST(request: Request) {
         };
         started.push({
           id: lead.id,
-          sid: json.conversation_id || json.callSid,
+          sid: json.conversation_id,
+          callSid: json.callSid,
         });
       } else {
         const res = await fetch(webhook as string, {
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
       for (const item of started) {
         messages[item.id] = {
           ...messages[item.id],
-          call: { status: "queued", at, sid: item.sid },
+          call: { status: "queued", at, sid: item.sid, callSid: item.callSid },
         };
       }
       return { ...cur, messages };
