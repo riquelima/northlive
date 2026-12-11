@@ -636,7 +636,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       navigator.serviceWorker.addEventListener("message", onSwMessage);
     }
 
-    // 4. Active 60s foreground Gmail poll + 15s live cleaning timer tick
+    // 4. Active 5 min foreground Gmail poll + 15s live cleaning timer tick
     const timer = setInterval(() => {
       const now = Date.now();
       setNowMs(now);
@@ -644,7 +644,7 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
         document.visibilityState === "visible" &&
         data?.gmailConnected &&
         !syncing &&
-        now - lastPollRef.current >= 60_000
+        now - lastPollRef.current >= 300_000
       ) {
         void fetchLive(true);
       }
