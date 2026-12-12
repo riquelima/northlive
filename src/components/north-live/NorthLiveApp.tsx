@@ -560,17 +560,11 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     });
   }, [sessionEmail, sessionRole, fetchLive, triggerSync]);
 
-  // Real-time stream: SSE (/api/events) + Supabase Realtime + Service Worker message bridge + 15s live poll
+  // Real-time: Supabase Realtime + Service Worker message bridge
   useEffect(() => {
     if (!sessionEmail) return;
 
-    // 1. SSE real-time stream
-    const sse = new EventSource("/api/events");
-    sse.addEventListener("update", () => {
-      void fetchLive(false);
-    });
-
-    // 2. Supabase Realtime WebSocket subscription (works across Vercel serverless instances)
+    // Supabase Realtime WebSocket subscription (no Vercel-held connection)
     const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supaAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const supaClient =
@@ -636,18 +630,10 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
       navigator.serviceWorker.addEventListener("message", onSwMessage);
     }
 
-    // 4. Active 5 min foreground Gmail poll + 15s live cleaning timer tick
+    // 15s clock tick only. Gmail sync runs in Supabase (pg_cron + Edge
+    // Function); this client never polls it, avoiding Vercel CPU usage.
     const timer = setInterval(() => {
-      const now = Date.now();
-      setNowMs(now);
-      if (
-        document.visibilityState === "visible" &&
-        data?.gmailConnected &&
-        !syncing &&
-        now - lastPollRef.current >= 300_000
-      ) {
-        void fetchLive(true);
-      }
+      setNowMs(Date.now());
     }, 15_000);
 
     const onVisibility = () => {
@@ -663,7 +649,6 @@ export function NorthLiveApp({ initialSession }: NorthLiveAppProps) {
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      sse.close();
       if (supaClient && supaChannel) {
         void supaClient.removeChannel(supaChannel);
       }

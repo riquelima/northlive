@@ -1,0 +1,4 @@
+project_id = "north-live"
+
+[functions.gmail-sync]
+verify_jwt = false

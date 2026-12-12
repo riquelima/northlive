@@ -250,6 +250,16 @@ export async function saveState(
 
     if (supa) {
       await writeSupabaseStateRow(supa, finalState);
+      await supabaseFetch(supa, "nl_sync_events", {
+        method: "POST",
+        body: JSON.stringify({
+          id: `sync-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          revision: Date.now(),
+          event_type: "state_updated",
+          summary: finalState.lastSyncStatus,
+          updated_at: new Date().toISOString(),
+        }),
+      }).catch(() => undefined);
       if (finalState.lastSyncStatus !== "syncing") {
         emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
       }

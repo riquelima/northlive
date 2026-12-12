@@ -394,7 +394,7 @@ export function shouldSkipAutoPoll(
   ) {
     return true;
   }
-  if (state.lastSyncAt && nowMs - state.lastSyncAt < 300_000) return true;
+  if (state.lastSyncAt && nowMs - state.lastSyncAt < 900_000) return true;
   return false;
 }
 
